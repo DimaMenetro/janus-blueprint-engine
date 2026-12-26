@@ -22,7 +22,9 @@
 //    fingerprint (stageModel.fingerprintInputs, byte for byte). The request is invokeJanusStage's (model and effort
 //    from the revision, the prompt as the single user message, the same output limit), streamed with usage.
 //  - No timer, deadline, retry or automatic abort of the call; nothing in the input, effort or output limit is
-//    reduced. Only the operator's Ctrl-C stops reading early, and it is recorded as a local interruption.
+//    reduced. Only the operator's Ctrl-C stops reading early, and it is recorded as a local interruption. The two
+//    timers in this file are the progress heartbeat and the pause between final record-write attempts; neither can
+//    touch the request (its own test holds this).
 //  - Only a Gateway-authored answer settles it: an HTTP error, an error event or a finish reason. A stream that breaks
 //    or closes without one is UNRESOLVED (the call may still have run upstream); no cause is inferred.
 //  - The access token is never printed or stored, and is sent only to the Gateway.
@@ -33,8 +35,11 @@
 //   Windows:  Get-Content -Raw janusGatewayMeasurement.js | base44 exec --app-id 6978a10dbc9d7c7a927c09b8
 // Do not add --privileged. Run it once as it is (dry run); authorize only after reading what it verified.
 //
-// It stays ONE self-contained file on purpose: `base44 exec` runs the piped text as a single module and cannot resolve
-// the app's own imports. `base44` is the global the exec wrapper defines; `Deno` is the runtime's.
+// Where it lives: outside src on purpose. src is the app, and the app's guards hold its engine to one model-call site
+// (the stage runner), no timers and no integration calls. This operator tool is not part of the app, is never
+// bundled, and makes its one call outside the engine by design.
+// It stays ONE self-contained file: `base44 exec` runs the piped text as a single module and cannot resolve the app's
+// own imports. `base44` is the global the exec wrapper defines; `Deno` is the runtime's.
 /* global base44, Deno */
 
 const MEASUREMENT_LABEL = "M1-cogito-6b08eb20";

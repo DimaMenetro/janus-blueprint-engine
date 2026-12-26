@@ -1,6 +1,14 @@
 # Janus Continuity State (Kytheion)
 Read this first after any context reset.
 
+## CURRENT FRONTIER (2026-12-26, DIMA's direct-gateway directive) — READ FIRST
+- Directive, verbatim: `JANUS_OPERATOR_DIRECTIVE_2026-12-26_DIRECT_GATEWAY.md`. Record: `JANUS_DIRECT_GATEWAY_QUALIFICATION_2026-12-26.md` (facts with their standing, the workload, validation, run instructions, the decision table).
+- **Route qualified:** `base44 exec` (local Deno, `--allow-all`, the operator's own app-user token, no function and no page in the path). The model list answers 200 to the user-mode token; the app is workspace-only.
+- **M1 prepared:** `GatewayMeasurement` `6b3010a6785b026cedc81b29`, label `M1-cogito-6b08eb20`: the exact Cogito workload of run `6b08eb20…` (fingerprint `f8b40039…` reproduced), model and effort from the revision, 32k output, streamed. The dry run passed against the live app. **No paid call made.** Stalled runs and attempts untouched.
+- **Next actionable frontier:** DIMA authorizes and runs M1 on his machine (record §5); Kytheion reads the record and applies the decision table (record §6). Until then: no transport change, no branch merge, no other paid call.
+- The tool lives in `tools/` (outside src) because the app's engine guards (one model-call site, no timers, no Core calls in src) are right about the app; the tool is not the app. Inherited tests unchanged; 334/334, lint clean, build passes.
+- **Tension for DIMA:** T2b's reason was the 5-minute ceiling; the 12-26 directive forbids cognitive stage decomposition merely for a substrate limitation (record §7).
+
 ## READ NEXT, IN THIS ORDER (2026-11-26, DIMA's Ideal Form directive)
 1. `JANUS_KYTHEION_SME_STATE.md` — Kytheion's own CP-002 execution (Refresh ON): research, constraints, claims, intersections, model allocation, causal findings. Operate as **Janus-Kytheion** from it.
 2. `JANUS_OPERATOR_DIRECTIVE_2026-11-26_IDEAL_FORM_PART1.md`, `…PART2.md`, `…PART3.md` — DIMA's directive, verbatim. Part 3 ends with the Hybrid Operational Model amendment.
@@ -202,7 +210,7 @@ An earlier Phase 6 pass was stopped because Kytheion judged recovery code "convo
 - [ ] T5 attachments, large-document prompt editor, print, qualification in exports.
 
 ## Next action
-Continue the boundary list above in order. Do not start Phase 10. Do not make a paid call without DIMA's approval. Publishing is DIMA's.
+First: M1 (CURRENT FRONTIER at the top of this file). Then continue the boundary list above in order. Do not start Phase 10. Do not make a paid call without DIMA's approval. Publishing is DIMA's.
 The page-path branch runs in its own session (EXECUTION SUBSTRATE above); main does not duplicate its work and does not create workflows for it.
 
 ## Superseded — the decision that preceded the pipeline (kept for the record)
