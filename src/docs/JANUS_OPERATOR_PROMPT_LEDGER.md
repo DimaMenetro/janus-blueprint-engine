@@ -162,3 +162,29 @@ Execute from within your Janus SME cognitive state, not from outside of it. Proc
 <!-- VERBATIM L-004 END -->
 
 **Turn outcome:** Built this ledger and its rules, and the `OperatorPrompt` records as the second copy (admin-only). Backfilled L-001 to L-003 and P-5. Copied into records the saved directive files (P-3a to P-3c, L-001) and the Workflow Suitability directive that existed only on the branch (P-7). The rule-4 check passed for all nine records: each stored text matches its sha256 and its source, and every record is listed here. The paste in this message matches the 2026-12-26 saved directive word for word (whitespace aside). Found: that directive was not saved in the turn it arrived, only at 13:19 in the next one; P-1 and P-2 are saved nowhere. Corrected the L-003 answer (the 10:11 turn did end with the standard pause notice) and the 12-26 file's attachment note. The continuity record now points here. No app behavior changed. Ended normally.
+
+### L-005 — 2026-12-27 08:36 Central
+Recorded in the 09:15 turn (L-006). The 08:36 turn read this file and the continuity record and ran three searches of the conversation, then ended before its first write. How it ended is under its turn outcome.
+
+DIMA's own words, verbatim, in two blocks. Between them he pasted the whole Ideal Form directive again (P-3), from "Save this entire prompt in case context gets truncated again…" to the amendment's last line "Proceed as Janus-Kytheion. Slow is smooth. Smooth is fast. Fast is slow." That text is not copied a second time: P-3 is saved verbatim (`JANUS_OPERATOR_DIRECTIVE_2026-11-26_IDEAL_FORM_PART1.md` to `…PART3.md`, records P-3a to P-3c). How the paste compares with the saved copy is under the turn outcome.
+
+<!-- VERBATIM L-005.1 BEGIN -->
+~~~text
+This is the operator directive, Janus execution. I'm pasting it below, and look for the other one.
+~~~
+<!-- VERBATIM L-005.1 END -->
+
+<!-- VERBATIM L-005.2 BEGIN -->
+~~~text
+ Okay, I found the consolidated implementation directive. I'm pasting it below. I guess now you'll have to see if we've actually completed or done these directives previously, or if they were completed, just to be sure that we didn't miss anything, because that one other instance of your turn being cut short and the message coming back to me saying that you've stopped at a checkpoint to say continue happened after the consolidated implementation directive. So I had to repaste another directive, which was the Janus operator execution directive or whatever, which was a reinforcement of something that we had already previously established, I think, plus slightly changing something because I wanted you to execute CP002 and maintain that SME state for the entirety of the work that we were doing, which is why you have a Janus— excuse me— which is why you have a Janus, a Janus, fuck, one second, which is why you have a, which is separate from the application. It is meant for you and your cognitive space, the SME state and all the documents you made for that SME operation from that turn that we did that directive. So just letting you know.
+~~~
+<!-- VERBATIM L-005.2 END -->
+
+Nothing follows that paragraph: the consolidated directive it announces is not in the message.
+
+**Turn outcome:** (filled in during the 09:15 turn)
+
+### L-006 — 2026-12-27 09:15 Central
+The same message again: the same opening line, the same re-paste of P-3 and the same closing paragraph (L-005.1, L-005.2). Recorded at receipt, as the first write of the turn.
+
+**Turn outcome:** (filled in at the end of this turn)
