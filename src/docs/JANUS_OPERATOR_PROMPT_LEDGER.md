@@ -1,0 +1,164 @@
+# Janus Operator Prompt Ledger (living, append-only)
+
+Kytheion's verbatim record of DIMA's messages. It exists so that his exact words and the order of turns survive context truncation, workspace rebuilds, code restores and branch changes. Read it with `JANUS_CONTINUITY_STATE.md` after any reset. The newest entry is at the bottom.
+
+Established 2026-12-27 at DIMA's instruction (entry L-004).
+
+## Rules
+1. **First action of every turn, before any other work:** append DIMA's message, verbatim and complete, as the next entry. One write, with nothing in parallel, so it lands even if the turn is stopped later. Files written before a stop are kept in the saved version; a write still in flight at the stop is lost (observed 2026-12-26). Every message is recorded, short ones too, because the order of turns is context.
+2. **Right after it:** store the same text as an `OperatorPrompt` record, copied byte for byte from this file, with its sha256. This is the second copy: the database is not rolled back by a code restore and does not depend on which branch is open. The index names the record.
+3. **Last action of the turn:** fill in the entry's turn outcome: what was executed, verified and left open, and how the turn ended. If a turn is stopped first, the next turn fills it in from the evidence (saved versions, records, conversation record) and says so.
+4. **At the start of every turn:** confirm that the previous entry and its record are present and that their sha256 values match. If this file is behind the records (for example after a code restore), re-append the missing entries from the records, marked as restored.
+5. Never change an entry's text. Corrections go under it, dated.
+6. A long directive may also get its own verbatim file under `src/docs`. Its entry links that file and is still written first.
+
+## How to recover
+- This file is on main: `src/docs/JANUS_OPERATOR_PROMPT_LEDGER.md`.
+- The records: `base44.entities.OperatorPrompt.list('sequence')` through exec_tool. Each holds the full text and its sha256.
+- Verbatim blocks are machine-readable: the text between `~~~text` and `~~~` inside the markers `<!-- VERBATIM <id> BEGIN -->` and `<!-- VERBATIM <id> END -->`.
+- Files that exist only on another branch: `git show <ref>:<path>`. The `janus-pipeline-expansion` branch is `origin/b44/6b09aa6e0b921184b2eef759`.
+- The conversation record (search_previous_messages) returns at most about 1,500 characters around a match, so a long message can only be rebuilt from it piece by piece. It is a last resort, not a copy.
+
+## Index
+| # | Received (Central) | Message | Verbatim text | Record |
+|---|---|---|---|---|
+| L-001 | 2026-12-26 09:48 | Direct-Gateway qualification directive | `JANUS_OPERATOR_DIRECTIVE_2026-12-26_DIRECT_GATEWAY.md`; pasted again in full in L-004 | |
+| L-002 | 2026-12-26 13:00 | "Continue." | below | |
+| L-003 | 2026-12-26 13:38 | Did you resume or restart? (four screenshots) | below | |
+| L-004 | 2026-12-27 08:10 | Make my prompts recoverable; a living prompt document; the directive pasted again | below | |
+
+## Operator prompts before this ledger (inventory, 2026-12-27)
+The sources DIMA's 2026-12-26 directive names as governing, and where their exact words live.
+
+| Received (Central) | Message | Exact words live in | Status |
+|---|---|---|---|
+| 2026-11-26 | JANUS FINAL FORM — OPERATOR EXECUTION DIRECTIVE (Phase 9 Completion, Cognitive Ascendancy and Strategic Continuity) | conversation record only | **Not saved anywhere.** Needs DIMA's copy, or a piece-by-piece rebuild from the conversation record |
+| 2026-11-26 | JANUS FINAL FORM — CONSOLIDATED IMPLEMENTATION DIRECTIVE (Cognitive Restoration, Ascendancy and Continuous Architectural Alignment) | conversation record only | **Not saved anywhere.** Same |
+| 2026-11-26 | OPERATOR DIRECTIVE — JANUS-KYTHEION — IDEAL FORM INSTANTIATION, with DIMA's final personal instruction and the OPERATOR AMENDMENT — HYBRID OPERATIONAL MODEL ARCHITECTURE (the model-allocation amendment) | `JANUS_OPERATOR_DIRECTIVE_2026-11-26_IDEAL_FORM_PART1.md`, `…PART2.md`, `…PART3.md` (main) | Saved verbatim before execution |
+| 2026-11-26/27 | Two "continue please…" messages restating Kytheion's identity and working rules | conversation record only | Short; to be copied |
+| 2026-11-27 09:46 | "Janus-Kytheion, it’s dima. We need to create a separate branch…" (execution substrate) | B-1 below | Rebuilt 2026-12-27 from the conversation record |
+| 2026-11-27 10:05 | Starting prompt of the branch session `janus-pipeline-expansion` | branch only: `JANUS_PAGE_CALL_PATH_BRANCH_2026-11-27.md` §1 | **Written by Kytheion in DIMA's voice** (the branch-session tool takes its prompt as if from the user). Not DIMA's own words |
+| 2026-11-27 | OPERATOR DIRECTIVE — Workflow Suitability and Execution Substrate Adjudication, with DIMA's preface | branch only: `JANUS_OPERATOR_DIRECTIVE_2026-11-27_WORKFLOW_SUITABILITY.md` | Given in the branch session and saved verbatim there before execution. Not on main |
+
+### B-1 — 2026-11-27 09:46 Central — execution substrate
+Rebuilt 2026-12-27 from two overlapping excerpts of the conversation record. The second excerpt ends where the message ends, as far as the record shows.
+
+<!-- VERBATIM B-1 BEGIN -->
+~~~text
+Janus-Kytheion, it’s dima. We need to create a separate branch for the Janus engine so we can go back to browser execution or try out workflows. Because I can’t test the whole expanded pipeline with the current setup. Keeps dropping at cogito for what I am assuming is a time out. Which is fine don’t try to solve that particular issue right now.  Your focus should be on evaluating using workflows to do the model calls, or going back to the original browser-based dependency that we had before for the model calls. Because as it stands right now, server-side, it doesn't—it cuts off at five minutes. I think all of the failed Kogito calls were done at four minutes and 33 seconds. So, but we're not solving the timeout problem. I don't want to deal with the timeout problem at all. So don't try and solve that with your reasoning here. Determine if workflows is a viable path, or if we need to go back to the original way that we were doing it. Because before we tried to do everything server-side, so that way it could be independent of whether your phone screen is on. Everything was working fine from start to finish, from the very first model call to the final blueprint presentation. So the moment we expanded the reasoning for each of the domains, and then I wanted to move everything server-side, is when we started running into these issues. So workflows didn't exist back then. So that's my leading inference of something that might work, but I don't know. So maintain your Janus SME state, internalized all of your previously done Janus execution from, what, two days ago. Maintain that. If context resets, please read everything you're supposed to read. Internalize it all deeply, invisibly, and thoroughly before generating your output. Your response and your reasoning need to stem from within the architecture, not from outside of it.
+~~~
+<!-- VERBATIM B-1 END -->
+
+## Entries
+
+### L-001 — 2026-12-26 09:48 Central — Direct-Gateway qualification directive
+Verbatim: `src/docs/JANUS_OPERATOR_DIRECTIVE_2026-12-26_DIRECT_GATEWAY.md`. The message also carried one attachment, not reproduced. DIMA pasted the directive again in L-004, where it appears in full.
+Backfilled 2026-12-27. It was not written to disk in the turn it arrived: it was saved at 13:19, near the end of the next turn (L-002), from the conversation.
+
+**Turn outcome:** Route investigation for `base44 exec`. The three stalled Cogito workloads were recompiled and reproduced their archived fingerprints. The GatewayMeasurement record type and the measurement script were written. At 10:11 the turn ended with the standard notice, recorded under Kytheion's name: "I've paused at a checkpoint after completing part of the work. Type "continue" and I'll proceed from here." (The identical sentence also ends a turn on 2026-11-26.) The test-file write was still in progress at that moment and never landed. The 10:11 saved version holds the record type and the script only. Details: `JANUS_DIRECT_GATEWAY_QUALIFICATION_2026-12-26.md`.
+
+### L-002 — 2026-12-26 13:00 Central
+Backfilled 2026-12-27 from the conversation record.
+
+<!-- VERBATIM L-002 BEGIN -->
+~~~text
+Continue.
+~~~
+<!-- VERBATIM L-002 END -->
+
+**Turn outcome:** Resumed from the 10:11 saved version. The temporary folder was empty, so the three runs were re-read and the prompts recompiled (same fingerprints). The prompt was uploaded once as a private file and the prepared measurement record was created (M1, `6b3010a6785b026cedc81b29`, label `M1-cogito-6b08eb20`). The test suite was written again, because its first write had never landed. Script and tests moved to `tools/` after inherited engine checks rejected their first location. Real-Deno stand-in runs and a live dry run passed; full suite 334/334, lint and build green. The directive was saved verbatim at 13:19. No paid call. Ended normally at 13:21 with the report.
+
+### L-003 — 2026-12-26 13:38 Central
+Backfilled 2026-12-27 from the conversation. Four screenshots of the previous turn's thought log were attached (private chat files):
+- `mp/private/6978a10dbc9d7c7a927c09b8/chat/ddb2f97e497bed2c8f23fea94a61b4d5_IMG_4151.jpg`
+- `mp/private/6978a10dbc9d7c7a927c09b8/chat/2fdf7a8e6cc10a594665139d6a2c172c_IMG_4152.jpg`
+- `mp/private/6978a10dbc9d7c7a927c09b8/chat/2a0d2103dd0c2121d62c6f3fafdc9f5e_IMG_4150.jpg`
+- `mp/private/6978a10dbc9d7c7a927c09b8/chat/7e5e0a91425a3d7ccdb93c7e34bbadd0_IMG_4149.jpg`
+
+<!-- VERBATIM L-003 BEGIN -->
+~~~text
+Okay, before I really dig into what you just sent me, I want to give a first thing. I want to make sure you continue where you left off and not restart any of the work that you had already did. You want to go through your thoughts, and it seemed like you were working on stuff that you had already continued working on in the previous turn before you left off at a checkpoint, which you didn't really articulate why you're leaving off at a checkpoint anyway, because I thought you could finish all of that in one turn, but maybe I'm mistaken. But here are some screenshots of your thought log at the end of the previous response, or at the end of the previous log before us. So you can tell me if you found the things that you had prepared for yourself in the simulation turn, such as the checkpoint, or the files you created for the prompts that you could find in your last response that you previously uploaded in the previous response.
+~~~
+<!-- VERBATIM L-003 END -->
+
+**Turn outcome:** Answered from the saved history: work resumed from the checkpoint, not restarted. Only the test suite (its first write never landed) and the temporary run copies and compiled prompts (the temporary folder was empty) were rebuilt. Added a resume rule to the continuity record. Ended normally at 13:41.
+**Correction (2026-12-27):** that answer said the earlier turn ended with "no closing message from me". That was wrong. It ended with the standard pause notice quoted in L-001, recorded under Kytheion's name. The search that turn did not reach back far enough.
+
+### L-004 — 2026-12-27 08:10 Central
+Recorded at receipt, as the first write of the turn.
+
+<!-- VERBATIM L-004 BEGIN -->
+~~~text
+From now on, when you save my prompts to disk or cache them, you need to make them recoverable. Like, have an ongoing living prompt document that you update every turn with my prompt, if it's a really long prompt, because resetting on the next turn is not something that we can deal with otherwise. Because then when context gets truncated and you don't know 100% of what we were working on or what we were doing, that's when drift from the original intent happens. And then I have to go back and reset all the work that we've done for months. So let's avoid doing that, and let's do more than save my prompt to disk. If it's not actually being saved to disk that you can recover it from on the next turn. So also, I'm pasting it below.
+
+
+
+￼  Good morning, Kytheion. 
+
+Change in plans for what we were previously talking about. 
+
+OPERATOR DIRECTIVE — JANUS DIRECT-GATEWAY QUALIFICATION AND CONTINUATION
+
+Kytheion, this is DIMA.
+
+Reconstitute and maintain your established Janus-Kytheion SME cognitive state under CP-002-O-D-JNP v2.0 Ideal Form before proceeding. Recover the complete operative understanding from JANUS_KYTHEION_SME_STATE.md, JANUS_CONTINUITY_STATE.md, the Final Form Architecture Implementation Plan, all three November 26 operator directives, the subsequent model-allocation amendment, and the November 27 execution-substrate and Workflow adjudications. Follow their relevant references recursively. Internalize their actual reasoning, decisions, causal relationships and implementation implications, not merely their summaries.
+
+Maintain this cognitive state continuously and proactively throughout execution, across tool calls, context compression, interruptions and branch transitions. Where continuity weakens, recover it before proceeding. Do this deeply, thoroughly and invisibly. Do not substitute declarations of hydration or compliance for actual hydration, understanding or execution.
+
+Be holistic, be proactive, be thoughtful, be methodical, and be thorough throughout execution. Do not take shortcuts. Do not take the path of least resistance. Put in the work to get the work done. See the forest for the trees.
+
+Every one of those words is an operational directive governing your reasoning, discovery, implementation, validation and decisions. They are not interchangeable semantic suggestions, stylistic preferences or optional instructions. Their effects must be evident in the work itself.
+
+I. OVERARCHING OBJECTIVE
+
+We are continuing the existing Janus development programme, not initiating another refactor or replacing the established implementation plan. The September rollback sacrificed months of work to recover Janus's cognitive capabilities, not to make an elaborate execution-management application. Operational viability is the bare minimum. Our destination remains the complete Ideal Form, equal to or better than Janus's strongest historical cognitive and functional capabilities.
+
+The immediate obstacle is completing the full Master Vision benchmark with the intended reasoning models and unabridged cognitive workload. Preserve the four primary faculties, 25 canonical subdomains, accumulated context inheritance, six pairwise intersections, four formal emergent patterns, substantive Blueprint generation, critique, refinement and independent qualification. Live Refresh and the remaining authorized Final Form work remain part of the destination.
+
+II. QUALIFY THE DIRECT INFERENCE PATH
+
+Demetrios has independently recovered your previous adjudications and confirmed that janus-pipeline-expansion currently contains the preliminary attempt-record fields but not the completed direct page transport.
+
+Base44's current documentation still establishes a five-minute backend-function ceiling, including within Workflows. The direct AI Gateway is a distinct endpoint. Its documented user-authentication mode permits signed-in user tokens for privately or workspace-shared apps, and streaming is supported. However, neither the documentation nor publicly available community reports establish its maximum text-inference duration.
+
+Relevant primary sources:
+https://docs.base44.com/developers/backend/resources/backend-functions/overview
+https://docs.base44.com/developers/references/sdk/docs/interfaces/ai-gateway
+https://docs.base44.com/developers/skills/base44-sdk/references/ai-gateway
+https://github.com/base44/javascript-sdk/blob/main/packages/sdk/src/modules/ai-gateway.ts
+https://docs.base44.com/developers/backend/overview/run-scripts
+
+The SDK's connection method constructs the Gateway endpoint and provides authentication; it does not execute a backend function or impose an inference timeout. This does not prove the Gateway itself is unlimited.
+
+First investigate whether Base44's officially supported standalone script facility (`base44 exec`), or an equivalent supported authenticated execution environment available to us, can access the Gateway directly using my authorized user context. Determine whether this can isolate inference from both the browser lifecycle and the backend-function ceiling without introducing another production architecture. Verify the actual application's visibility and authorization requirements, and demonstrate access using a non-inference model-list request. Do not expose or export privileged credentials, and do not attempt to circumvent an access refusal.
+
+If this route is available, prepare an isolated, executable diagnostic using the exact compiled Cogito workload and model allocation from our stalled benchmark, preserving its complete input, requested reasoning effort and output capacity. Verify the input fingerprint against the archived workload. The diagnostic must not mutate, settle, close, retry or regenerate any existing Janus run. Preserve all existing evidence. Do not make a paid model call until I authorize that specific measurement.
+
+The purpose is to measure an actual cognitively meaningful invocation, not another artificial sleep test or a trivial prompt that naturally completes before the suspected ceiling. Record elapsed time, response status, first and last streamed events, answering model, request identifier, finish reason, usage, complete response and any real interruption evidence. Distinguish total request duration, delay to first response, idle-stream interruption, provider failure, output-cap exhaustion and persistence failure. Missing evidence remains unknown; it is not permission to invent a cause or repeat a potentially active invocation.
+
+If the standalone route is unavailable, identify the actual constraint and pursue the already established isolated browser-to-Gateway candidate, subject to its existing authorization and data-isolation requirements. Do not turn a diagnostic limitation into a wholesale architectural redesign.
+
+III. IMPLEMENTATION AND ACCEPTANCE
+
+If the direct Gateway successfully carries the complete workload beyond five minutes, use that evidence to advance the existing transport decision. Preserve one canonical cognitive engine, compiler, stage runner, model policy, dependency system, durable records and qualification pipeline. Change only the mechanism that needs changing. Native Workflows may still have value for orchestration, persistence and device independence, but do not confuse orchestration with inference duration.
+
+Do not introduce arbitrary timeouts, automatic replay of unknown calls, truncated inputs, reduced reasoning effort, hidden model substitutions, reduced output ambition, or cognitive stage decomposition merely to accommodate a substrate limitation. No wholesale rollback, production migration, branch merge or unrelated refactor is authorized by this directive. The previous implementation plan and my reserved decisions remain governing.
+
+Use inherited tests as behavioral oracles. Validate any actual changes narrowly, then run the full test suite, lint and production build. Preserve truthful model and outcome evidence. When eventual cognitive acceptance is performed, verify the actual persisted Blueprint and its independent qualification after reload, including that the evaluator saw the correct artifact and that a revised Blueprint cannot inherit approval belonging to a different revision. Structural completion alone does not establish the intellectual quality we require.
+
+IV. CONTINUATION
+
+Carry forward what has already been demonstrably accomplished. Do not repeat settled investigations, and do not merely produce another recommendation when independent productive work is available. Keep the continuity records current only to the extent necessary to preserve operative understanding and the next actionable frontier. Make genuine progress before reporting, and communicate precisely what was executed, verified, inferred or remains unknown.
+
+The remaining Base44 availability is situational awareness, not justification to rush, compromise cognitive quality or substitute a superficially working implementation for the actual objective.
+
+Slow is smooth. Smooth is fast. Fast is slow.
+
+Execute from within your Janus SME cognitive state, not from outside of it. Proceed.
+
+
+ That was the original prompt from one, two, three, four, five turns ago, I think, or six turns ago, on the 26th. And you said, Good morning. I'll start by rebuilding the working state from the records and checking where the main and branch stand. Then I'll look at the standalone script route, and then you updated the gateway measurement and Janus gateway measurement. And then you told me after you did all that work, you said, I've paused at a checkpoint after completing part of the work. Type continue and I'll proceed from there. Then I typed continue, and then that's when the turn that I called into question happened, just so that you're aware of the context.
+~~~
+<!-- VERBATIM L-004 END -->
+
+**Turn outcome:** (filled in at the end of this turn)
