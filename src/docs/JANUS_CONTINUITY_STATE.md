@@ -1,6 +1,7 @@
 # Janus Continuity State (Kytheion)
 Read this first after any context reset.
 **Resuming across turns (observed 2026-12-26):** between turns the workspace comes back as the last saved version. Scratch files in /tmp are gone, and a file whose write had not returned when a turn ended is absent. On resume, compare the saved files with the last plan before continuing. Anything needed again goes into private storage or a record as soon as it is made, never only into /tmp.
+**DIMA's messages (binding, 2026-12-27):** every message DIMA sends is kept verbatim and in order in `JANUS_OPERATOR_PROMPT_LEDGER.md`, with a second copy in the `OperatorPrompt` records. First action of every turn: append his message there, then copy it into a record. Last action: fill in the turn outcome. At the start of every turn, check the previous entry and its record. After a reset, read the ledger's index and newest entries right after this file. Its inventory lists the governing directives not yet saved anywhere (P-1, P-2).
 
 ## CURRENT FRONTIER (2026-12-26, DIMA's direct-gateway directive) — READ FIRST
 - Directive, verbatim: `JANUS_OPERATOR_DIRECTIVE_2026-12-26_DIRECT_GATEWAY.md`. Record: `JANUS_DIRECT_GATEWAY_QUALIFICATION_2026-12-26.md` (facts with their standing, the workload, validation, run instructions, the decision table).

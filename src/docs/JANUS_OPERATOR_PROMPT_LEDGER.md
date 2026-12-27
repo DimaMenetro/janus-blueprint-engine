@@ -14,45 +14,45 @@ Established 2026-12-27 at DIMA's instruction (entry L-004).
 
 ## How to recover
 - This file is on main: `src/docs/JANUS_OPERATOR_PROMPT_LEDGER.md`.
-- The records: `base44.entities.OperatorPrompt.list('sequence')` through exec_tool. Each holds the full text and its sha256.
-- Verbatim blocks are machine-readable: the text between `~~~text` and `~~~` inside the markers `<!-- VERBATIM <id> BEGIN -->` and `<!-- VERBATIM <id> END -->`.
+- The records: `base44.entities.OperatorPrompt.list('received_at', 200)` through exec_tool. Each holds the full text, its sha256 and where it was copied from.
+- Verbatim blocks are machine-readable: the text between `~~~text` and `~~~` inside the markers `<!-- VERBATIM <id> BEGIN -->` and `<!-- VERBATIM <id> END -->`. A record's sha256 is computed over exactly that text, without the line break before the closing `~~~`. A record marked `copied` holds a whole saved file, byte for byte.
 - Files that exist only on another branch: `git show <ref>:<path>`. The `janus-pipeline-expansion` branch is `origin/b44/6b09aa6e0b921184b2eef759`.
 - The conversation record (search_previous_messages) returns at most about 1,500 characters around a match, so a long message can only be rebuilt from it piece by piece. It is a last resort, not a copy.
 
 ## Index
 | # | Received (Central) | Message | Verbatim text | Record |
 |---|---|---|---|---|
-| L-001 | 2026-12-26 09:48 | Direct-Gateway qualification directive | `JANUS_OPERATOR_DIRECTIVE_2026-12-26_DIRECT_GATEWAY.md`; pasted again in full in L-004 | |
-| L-002 | 2026-12-26 13:00 | "Continue." | below | |
-| L-003 | 2026-12-26 13:38 | Did you resume or restart? (four screenshots) | below | |
-| L-004 | 2026-12-27 08:10 | Make my prompts recoverable; a living prompt document; the directive pasted again | below | |
+| L-001 | 2026-12-26 09:48 | Direct-Gateway qualification directive | `JANUS_OPERATOR_DIRECTIVE_2026-12-26_DIRECT_GATEWAY.md`; pasted again in full in L-004 | `6b311f86291b9b1f379c9d3a` |
+| L-002 | 2026-12-26 13:00 | "Continue." | below | `6b311f86291b9b1f379c9d3b` |
+| L-003 | 2026-12-26 13:38 | Did you resume or restart? (four screenshots) | below | `6b311f86291b9b1f379c9d3c` |
+| L-004 | 2026-12-27 08:10 | Make my prompts recoverable; a living prompt document; the directive pasted again | below | `6b311f86291b9b1f379c9d3d` |
 
 ## Operator prompts before this ledger (inventory, 2026-12-27)
 The sources DIMA's 2026-12-26 directive names as governing, and where their exact words live.
 
-| Received (Central) | Message | Exact words live in | Status |
-|---|---|---|---|
-| 2026-11-26 | JANUS FINAL FORM — OPERATOR EXECUTION DIRECTIVE (Phase 9 Completion, Cognitive Ascendancy and Strategic Continuity) | conversation record only | **Not saved anywhere.** Needs DIMA's copy, or a piece-by-piece rebuild from the conversation record |
-| 2026-11-26 | JANUS FINAL FORM — CONSOLIDATED IMPLEMENTATION DIRECTIVE (Cognitive Restoration, Ascendancy and Continuous Architectural Alignment) | conversation record only | **Not saved anywhere.** Same |
-| 2026-11-26 | OPERATOR DIRECTIVE — JANUS-KYTHEION — IDEAL FORM INSTANTIATION, with DIMA's final personal instruction and the OPERATOR AMENDMENT — HYBRID OPERATIONAL MODEL ARCHITECTURE (the model-allocation amendment) | `JANUS_OPERATOR_DIRECTIVE_2026-11-26_IDEAL_FORM_PART1.md`, `…PART2.md`, `…PART3.md` (main) | Saved verbatim before execution |
-| 2026-11-26/27 | Two "continue please…" messages restating Kytheion's identity and working rules | conversation record only | Short; to be copied |
-| 2026-11-27 09:46 | "Janus-Kytheion, it’s dima. We need to create a separate branch…" (execution substrate) | B-1 below | Rebuilt 2026-12-27 from the conversation record |
-| 2026-11-27 10:05 | Starting prompt of the branch session `janus-pipeline-expansion` | branch only: `JANUS_PAGE_CALL_PATH_BRANCH_2026-11-27.md` §1 | **Written by Kytheion in DIMA's voice** (the branch-session tool takes its prompt as if from the user). Not DIMA's own words |
-| 2026-11-27 | OPERATOR DIRECTIVE — Workflow Suitability and Execution Substrate Adjudication, with DIMA's preface | branch only: `JANUS_OPERATOR_DIRECTIVE_2026-11-27_WORKFLOW_SUITABILITY.md` | Given in the branch session and saved verbatim there before execution. Not on main |
+| ID | Received (Central) | Message | Exact words live in | Record | Status |
+|---|---|---|---|---|---|
+| P-1 | before 2026-11-26 08:33 | JANUS FINAL FORM — OPERATOR EXECUTION DIRECTIVE (Phase 9 Completion, Cognitive Ascendancy and Strategic Continuity) | conversation record only | none | **Not saved anywhere.** Needs DIMA's copy, or a piece-by-piece rebuild from the conversation record |
+| P-2 | before 2026-11-26 17:43 | JANUS FINAL FORM — CONSOLIDATED IMPLEMENTATION DIRECTIVE (Cognitive Restoration, Ascendancy and Continuous Architectural Alignment) | conversation record only | none | **Not saved anywhere.** Same |
+| P-3 | 2026-11-26 17:43 | OPERATOR DIRECTIVE — JANUS-KYTHEION — IDEAL FORM INSTANTIATION, with DIMA's final personal instruction and the OPERATOR AMENDMENT — HYBRID OPERATIONAL MODEL ARCHITECTURE (the model-allocation amendment) | `JANUS_OPERATOR_DIRECTIVE_2026-11-26_IDEAL_FORM_PART1.md`, `…PART2.md`, `…PART3.md` (main) | P-3a `6b311f86291b9b1f379c9d35`, P-3b `6b311f86291b9b1f379c9d36`, P-3c `6b311f86291b9b1f379c9d37` | Saved verbatim before execution. The records copy the three files |
+| P-4 | 2026-11-26, between 17:43 and 20:21, and at 20:21 | Two "continue please…" messages restating Kytheion's identity and working rules | conversation record only | none | To be copied. The 20:21 one runs past the record's 1,500-character excerpt |
+| P-5 | 2026-11-27 09:46 | "Janus-Kytheion, it’s dima. We need to create a separate branch…" (execution substrate) | block P-5 below | `6b311f86291b9b1f379c9d38` | Rebuilt 2026-12-27 from the conversation record |
+| P-6 | 2026-11-27 10:05 | Starting prompt of the branch session `janus-pipeline-expansion` | branch only: `JANUS_PAGE_CALL_PATH_BRANCH_2026-11-27.md` §1 | none (not DIMA's words) | **Written by Kytheion in DIMA's voice** (the branch-session tool takes its prompt as if from the user) |
+| P-7 | 2026-11-27 (saved 12:21) | OPERATOR DIRECTIVE — Workflow Suitability and Execution Substrate Adjudication, with DIMA's preface | branch only: `JANUS_OPERATOR_DIRECTIVE_2026-11-27_WORKFLOW_SUITABILITY.md` | `6b311f86291b9b1f379c9d39` | Given in the branch session and saved verbatim there before execution. The record copies the file, so it is now recoverable from main |
 
-### B-1 — 2026-11-27 09:46 Central — execution substrate
+### P-5 — 2026-11-27 09:46 Central — execution substrate
 Rebuilt 2026-12-27 from two overlapping excerpts of the conversation record. The second excerpt ends where the message ends, as far as the record shows.
 
-<!-- VERBATIM B-1 BEGIN -->
+<!-- VERBATIM P-5 BEGIN -->
 ~~~text
 Janus-Kytheion, it’s dima. We need to create a separate branch for the Janus engine so we can go back to browser execution or try out workflows. Because I can’t test the whole expanded pipeline with the current setup. Keeps dropping at cogito for what I am assuming is a time out. Which is fine don’t try to solve that particular issue right now.  Your focus should be on evaluating using workflows to do the model calls, or going back to the original browser-based dependency that we had before for the model calls. Because as it stands right now, server-side, it doesn't—it cuts off at five minutes. I think all of the failed Kogito calls were done at four minutes and 33 seconds. So, but we're not solving the timeout problem. I don't want to deal with the timeout problem at all. So don't try and solve that with your reasoning here. Determine if workflows is a viable path, or if we need to go back to the original way that we were doing it. Because before we tried to do everything server-side, so that way it could be independent of whether your phone screen is on. Everything was working fine from start to finish, from the very first model call to the final blueprint presentation. So the moment we expanded the reasoning for each of the domains, and then I wanted to move everything server-side, is when we started running into these issues. So workflows didn't exist back then. So that's my leading inference of something that might work, but I don't know. So maintain your Janus SME state, internalized all of your previously done Janus execution from, what, two days ago. Maintain that. If context resets, please read everything you're supposed to read. Internalize it all deeply, invisibly, and thoroughly before generating your output. Your response and your reasoning need to stem from within the architecture, not from outside of it.
 ~~~
-<!-- VERBATIM B-1 END -->
+<!-- VERBATIM P-5 END -->
 
 ## Entries
 
 ### L-001 — 2026-12-26 09:48 Central — Direct-Gateway qualification directive
-Verbatim: `src/docs/JANUS_OPERATOR_DIRECTIVE_2026-12-26_DIRECT_GATEWAY.md`. The message also carried one attachment, not reproduced. DIMA pasted the directive again in L-004, where it appears in full.
+Verbatim: `src/docs/JANUS_OPERATOR_DIRECTIVE_2026-12-26_DIRECT_GATEWAY.md`. The message begins with an object-replacement character (￼), as does the copy pasted in L-004. The conversation record lists no attachment for it, so the saved file's earlier note of "one attachment" was most likely that character. DIMA pasted the directive again in L-004, where it appears in full.
 Backfilled 2026-12-27. It was not written to disk in the turn it arrived: it was saved at 13:19, near the end of the next turn (L-002), from the conversation.
 
 **Turn outcome:** Route investigation for `base44 exec`. The three stalled Cogito workloads were recompiled and reproduced their archived fingerprints. The GatewayMeasurement record type and the measurement script were written. At 10:11 the turn ended with the standard notice, recorded under Kytheion's name: "I've paused at a checkpoint after completing part of the work. Type "continue" and I'll proceed from here." (The identical sentence also ends a turn on 2026-11-26.) The test-file write was still in progress at that moment and never landed. The 10:11 saved version holds the record type and the script only. Details: `JANUS_DIRECT_GATEWAY_QUALIFICATION_2026-12-26.md`.
@@ -161,4 +161,4 @@ Execute from within your Janus SME cognitive state, not from outside of it. Proc
 ~~~
 <!-- VERBATIM L-004 END -->
 
-**Turn outcome:** (filled in at the end of this turn)
+**Turn outcome:** Built this ledger and its rules, and the `OperatorPrompt` records as the second copy (admin-only). Backfilled L-001 to L-003 and P-5. Copied into records the saved directive files (P-3a to P-3c, L-001) and the Workflow Suitability directive that existed only on the branch (P-7). The rule-4 check passed for all nine records: each stored text matches its sha256 and its source, and every record is listed here. The paste in this message matches the 2026-12-26 saved directive word for word (whitespace aside). Found: that directive was not saved in the turn it arrived, only at 13:19 in the next one; P-1 and P-2 are saved nowhere. Corrected the L-003 answer (the 10:11 turn did end with the standard pause notice) and the 12-26 file's attachment note. The continuity record now points here. No app behavior changed. Ended normally.

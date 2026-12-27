@@ -1,6 +1,7 @@
 # OPERATOR DIRECTIVE — JANUS DIRECT-GATEWAY QUALIFICATION AND CONTINUATION (2026-12-26)
 
 Saved verbatim by Kytheion from DIMA's message of 2026-12-26, so that its exact wording survives context compression. The message also carried one attachment, which is not reproduced here.
+Correction (2026-12-27): the conversation record lists no attachment for this message. The note above most likely took the object-replacement character (￼) at the start of DIMA's text for one; that character is also present when he pasted the directive again on 2026-12-27 (ledger entry L-004). Every message is now also kept in `JANUS_OPERATOR_PROMPT_LEDGER.md`.
 
 ---
 
