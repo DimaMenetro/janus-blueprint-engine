@@ -11,6 +11,7 @@ Established 2026-12-27 at DIMA's instruction (entry L-004).
 4. **At the start of every turn:** confirm that the previous entry and its record are present and that their sha256 values match. If this file is behind the records (for example after a code restore), re-append the missing entries from the records, marked as restored.
 5. Never change an entry's text. Corrections go under it, dated.
 6. A long directive may also get its own verbatim file under `src/docs`. Its entry links that file and is still written first.
+7. A message that re-pastes a text already saved verbatim keeps DIMA's own words verbatim and names the saved copy in place of the re-paste. The entry says how the paste was compared with the saved copy and lists any difference found (added 2026-12-27, L-005).
 
 ## How to recover
 - This file is on main: `src/docs/JANUS_OPERATOR_PROMPT_LEDGER.md`.
@@ -26,14 +27,17 @@ Established 2026-12-27 at DIMA's instruction (entry L-004).
 | L-002 | 2026-12-26 13:00 | "Continue." | below | `6b311f86291b9b1f379c9d3b` |
 | L-003 | 2026-12-26 13:38 | Did you resume or restart? (four screenshots) | below | `6b311f86291b9b1f379c9d3c` |
 | L-004 | 2026-12-27 08:10 | Make my prompts recoverable; a living prompt document; the directive pasted again | below | `6b311f86291b9b1f379c9d3d` |
+| L-005 | 2026-12-27 08:36 | The Ideal Form directive (P-3) pasted again; "look for the other one"; the consolidated directive announced but not included | below (DIMA's own words; the re-paste by reference to P-3) | `6b312c45010e0154c4442815` |
+| L-006 | 2026-12-27 09:15 | The same message again | as L-005 | `6b312c45010e0154c4442816` |
+| L-007 | 2026-12-27 09:22 | The requests keep ending in errors: what is going on? | below | `6b312db07e7ed0df8d60f5ce` |
 
 ## Operator prompts before this ledger (inventory, 2026-12-27)
 The sources DIMA's 2026-12-26 directive names as governing, and where their exact words live.
 
 | ID | Received (Central) | Message | Exact words live in | Record | Status |
 |---|---|---|---|---|---|
-| P-1 | before 2026-11-26 08:33 | JANUS FINAL FORM — OPERATOR EXECUTION DIRECTIVE (Phase 9 Completion, Cognitive Ascendancy and Strategic Continuity) | conversation record only | none | **Not saved anywhere.** Needs DIMA's copy, or a piece-by-piece rebuild from the conversation record |
-| P-2 | before 2026-11-26 17:43 | JANUS FINAL FORM — CONSOLIDATED IMPLEMENTATION DIRECTIVE (Cognitive Restoration, Ascendancy and Continuous Architectural Alignment) | conversation record only | none | **Not saved anywhere.** Same |
+| P-1 | 2026-11-26 08:32 | JANUS FINAL FORM — OPERATOR EXECUTION DIRECTIVE (Phase 9 Completion, Cognitive Ascendancy and Strategic Continuity) | conversation record only (user message of 2026-11-26 14:32:22 UTC, located 2026-12-27) | none | **Not saved anywhere.** Its work is "Phase 9 corrective tranche 1" in the continuity record. Needs DIMA's copy, or a piece-by-piece rebuild from the conversation record |
+| P-2 | 2026-11-26 10:05 | JANUS FINAL FORM — CONSOLIDATED IMPLEMENTATION DIRECTIVE (Cognitive Restoration, Ascendancy and Continuous Architectural Alignment) | conversation record only (user message of 2026-11-26 16:05:05 UTC, located 2026-12-27) | none | **Not saved anywhere.** Its work is "Phase 9 corrective tranche 2". DIMA found his copy (L-005) but it was not in the message. Same |
 | P-3 | 2026-11-26 17:43 | OPERATOR DIRECTIVE — JANUS-KYTHEION — IDEAL FORM INSTANTIATION, with DIMA's final personal instruction and the OPERATOR AMENDMENT — HYBRID OPERATIONAL MODEL ARCHITECTURE (the model-allocation amendment) | `JANUS_OPERATOR_DIRECTIVE_2026-11-26_IDEAL_FORM_PART1.md`, `…PART2.md`, `…PART3.md` (main) | P-3a `6b311f86291b9b1f379c9d35`, P-3b `6b311f86291b9b1f379c9d36`, P-3c `6b311f86291b9b1f379c9d37` | Saved verbatim before execution. The records copy the three files |
 | P-4 | 2026-11-26, between 17:43 and 20:21, and at 20:21 | Two "continue please…" messages restating Kytheion's identity and working rules | conversation record only | none | To be copied. The 20:21 one runs past the record's 1,500-character excerpt |
 | P-5 | 2026-11-27 09:46 | "Janus-Kytheion, it’s dima. We need to create a separate branch…" (execution substrate) | block P-5 below | `6b311f86291b9b1f379c9d38` | Rebuilt 2026-12-27 from the conversation record |
@@ -182,9 +186,20 @@ This is the operator directive, Janus execution. I'm pasting it below, and look 
 
 Nothing follows that paragraph: the consolidated directive it announces is not in the message.
 
-**Turn outcome:** (filled in during the 09:15 turn)
+**Turn outcome:** The 08:36 turn read this file and the continuity record and ran three searches, then ended in an error before its first write and before any reply. DIMA at 09:22 (L-007): "the requests keep ending in errors". Nothing was lost: the same message arrived again at 09:15 (L-006).
 
 ### L-006 — 2026-12-27 09:15 Central
 The same message again: the same opening line, the same re-paste of P-3 and the same closing paragraph (L-005.1, L-005.2). Recorded at receipt, as the first write of the turn.
 
-**Turn outcome:** (filled in at the end of this turn)
+**Turn outcome:** Recorded L-005 and L-006 here and as records (the L-004 check passed). Located P-1 (2026-11-26 08:32 Central) and P-2 (10:05 Central) in the conversation record. The only "paused at a checkpoint" notice that day is at 18:14 Central (2026-11-27 00:14:28 UTC), at the end of the P-3 turn; the record shows none earlier that day (searched back to 05:27 Central). Compared the re-paste with the saved P-3: the 22 section headings, the final personal instruction and the amendment appear in the same order, and 18 checked facts (run ids, model ids, figures, the closing line) are each in the saved copy. The paste lacks the ⸻ line before the amendment. Wording inside sections was not compared character by character. Then the turn ended in an error before any reply (L-007).
+
+### L-007 — 2026-12-27 09:22 Central
+Recorded at receipt, as the first write of the turn.
+
+<!-- VERBATIM L-007 BEGIN -->
+~~~text
+For some reason, the requests keep ending in errors. What's going on on your end?
+~~~
+<!-- VERBATIM L-007 END -->
+
+**Turn outcome:** Recorded L-007 and its record (the L-006 check passed). Filled in the outcomes of L-005 and L-006, the index, and the P-1 and P-2 rows. Added rule 7 (re-pastes). Kept the turn small on purpose. Answered DIMA: the error itself is not visible from here. Both failed turns stopped after a batch of tool results, before a reply. Likely cause, not confirmed: size (the ~90,000-character re-paste, now in the conversation twice, on a long history; the 2026-11-26 cut-off also came in the turn that received P-3). Told him nothing was lost, that he does not need to paste P-3 or P-2 again (P-2 is in the conversation record), and to attach long texts as files. Line-by-line completion audit of P-1 to P-3 deferred to the next turns. No app behavior changed.
