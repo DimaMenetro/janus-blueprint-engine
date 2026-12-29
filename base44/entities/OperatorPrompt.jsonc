@@ -1,0 +1,84 @@
+{
+  "name": "OperatorPrompt",
+  "type": "object",
+  "description": "Kytheion's second, independent copy of DIMA's messages, verbatim. The first copy is the living ledger src/docs/JANUS_OPERATOR_PROMPT_LEDGER.md. Records are not rolled back by a code restore and do not depend on which branch is open. Never part of a Janus run.",
+  "properties": {
+    "entry": {
+      "type": "string",
+      "description": "Ledger id: L-### for ledger entries, P-# for prompts that predate the ledger"
+    },
+    "received_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When DIMA sent the message. Records are read in this order."
+    },
+    "title": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string",
+      "description": "The exact words, byte for byte from the source named in source"
+    },
+    "sha256": {
+      "type": "string",
+      "description": "sha256 of text as UTF-8, hex"
+    },
+    "chars": {
+      "type": "number"
+    },
+    "capture": {
+      "type": "string",
+      "enum": [
+        "at_receipt",
+        "backfilled",
+        "copied"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "blue"
+      ],
+      "description": "at_receipt: recorded in the turn the message arrived. backfilled: recorded later from the conversation record. copied: the full content of an earlier verbatim save file, byte for byte, including its header lines."
+    },
+    "source": {
+      "type": "string",
+      "description": "Where text was copied from: a ledger entry, or a file path with its branch ref when not main. Notes any approximation in received_at."
+    },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Attachments as given (private chat file URIs), or a note when they were not recorded"
+    }
+  },
+  "required": [
+    "entry",
+    "received_at",
+    "text",
+    "sha256",
+    "capture"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,139 @@
+{
+  "name": "GatewayMeasurement",
+  "type": "object",
+  "description": "Diagnostic ledger for standalone AI Gateway measurements run with base44 exec. One record is one prepared measurement and at most one paid call, ever. Never part of a Janus run: no Run, RunStage or RunAttempt is written by a measurement.",
+  "properties": {
+    "label": {
+      "type": "string",
+      "description": "Unique label. The operator authorizes the paid call by naming this label in the script; one label is one call, ever."
+    },
+    "purpose": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "prepared",
+        "in_flight",
+        "settled",
+        "unresolved"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green",
+        "yellow"
+      ],
+      "default": "prepared",
+      "description": "prepared: workload verified, no call made. in_flight: claimed before the request was sent; the paid request may be live or may have run without a recorded outcome. settled: the Gateway authored a terminal answer (HTTP error, error event or finish reason). unresolved: the connection ended without one; the call may still have run upstream. Never called again in any state but prepared."
+    },
+    "classification": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "output_cap_exhausted",
+        "provider_failure",
+        "stream_interrupted",
+        "no_response",
+        "local_process_interrupted"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red",
+        "red",
+        "gray",
+        "gray"
+      ],
+      "description": "What the evidence shows, never a cause inferred beyond it."
+    },
+    "run_id": {
+      "type": "string",
+      "description": "The archived run whose workload is measured. Read only, never written."
+    },
+    "stage_id": {
+      "type": "string",
+      "description": "The archived stage revision whose exact compiled prompt is sent"
+    },
+    "stage_key": {
+      "type": "string"
+    },
+    "workload": {
+      "type": "object",
+      "description": "The verified workload: archived and recomputed input fingerprint, template, dependency revisions, prompt size and sha256, and the private file holding the exact prompt"
+    },
+    "request": {
+      "type": "object",
+      "description": "The exact request parameters: model and reasoning effort from the stage revision, output limit, streaming"
+    },
+    "authorized_label": {
+      "type": "string"
+    },
+    "claimed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "claimed_by": {
+      "type": "string"
+    },
+    "environment": {
+      "type": "object",
+      "description": "Where the call ran: runtime, operating system, Gateway base URL and connection header names (never values)"
+    },
+    "access_check": {
+      "type": "object",
+      "description": "The free model-list request made just before the call"
+    },
+    "progress": {
+      "type": "object",
+      "description": "Heartbeat written while the request is open"
+    },
+    "timing": {
+      "type": "object",
+      "description": "Total duration, delay to headers, first event and first answer text, silences, flow per 30 seconds"
+    },
+    "response": {
+      "type": "object",
+      "description": "What the Gateway reported: HTTP status, answering model, ids, finish reason, usage, error, answer size and sha256, first and last events, and what it did not report"
+    },
+    "interruption": {
+      "type": "object",
+      "description": "Present when the request ended without a terminal answer or with a transport error: phase, timing, trailing silence, bytes received, the error as observed"
+    },
+    "persistence": {
+      "type": "object",
+      "description": "Whether every piece of evidence was kept: local files, private uploads, heartbeat and final record writes"
+    },
+    "settled_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "label",
+    "status",
+    "stage_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
