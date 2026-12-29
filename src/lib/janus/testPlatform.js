@@ -253,7 +253,14 @@ const invoke = async (name, payload) => {
   // SLOT, then CLAIM: the same two conditional writes the function makes.
   const staged = run.storage_model === "staged_v1";
   const freeSlot = () => (staged ? entities.Run.updateMany({ id: run.id, active_attempt_id: attempt.id }, { $set: { active_attempt_id: "" } }) : null);
-  if (staged && !(await took(entities.Run.updateMany({ id: run.id, active_attempt_id: { $in: ["", null] } }, { $set: { active_attempt_id: attempt.id } })))) {
+  const takeSlot = async () => {
+    const mine = { $set: { active_attempt_id: attempt.id } };
+    if (await took(entities.Run.updateMany({ id: run.id, active_attempt_id: { $in: ["", null] } }, mine))) return true;
+    const holder = db.Run.find(r => r.id === run.id)?.active_attempt_id;
+    const held = db.RunAttempt.find(a => a.id === holder);
+    return !!held?.outcome && held.outcome !== "in_flight" && took(entities.Run.updateMany({ id: run.id, active_attempt_id: holder }, mine));
+  };
+  if (staged && !(await takeSlot())) {
     throw refusal(409, "run_busy", "Another call of this run has not settled: no overlapping call is started");
   }
   if (!(await took(entities.RunAttempt.updateMany({ id: attempt.id, claim_state: "unclaimed", outcome: "in_flight" }, { $set: { claim_state: "claimed", claimed_at: new Date().toISOString() } })))) {

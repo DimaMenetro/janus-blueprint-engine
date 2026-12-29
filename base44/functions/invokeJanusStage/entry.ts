@@ -24,11 +24,13 @@ import { isAuthorizedModel, REASONING_EFFORTS } from '../../shared/janusModels.t
 //
 // OWNERSHIP (Phase 6). This function is the single owner of a call, by three durable facts:
 //  1. SLOT    Run.active_attempt_id is taken with one conditional write. A staged run cannot have two calls
-//             live at once, whichever sessions or tabs ask. It is freed only after the outcome is recorded.
+//             live at once, whichever sessions or tabs ask. It is freed only after the outcome is recorded, and
+//             passes on only from an attempt that is already closed.
 //  2. CLAIM   the stage's one open attempt is claimed with one conditional write. One RunAttempt is at most
 //             one call, ever: a claimed or closed attempt can never be claimed again.
-//  3. RECORD  when the call settles, its outcome is written to the attempt here, server-side. A session that
-//             disappears loses nothing: the record is the evidence recovery reads.
+//  3. RECORD  when the call settles, its outcome is written to the attempt here, server-side. The record is the
+//             evidence recovery reads. It exists only if this request lived until the call settled: the platform ends
+//             the request when its caller leaves (observed 2026-11-27) and at 5 minutes.
 // Every refusal below happens before the call and says so (evidence: not_started).
 const MAX_PROMPT_CHARS = 600000;
 // Room for the largest single artifact a stage returns. A stage that needs more is decomposed, never cut.
@@ -53,6 +55,17 @@ const detailOf = (raw) => {
     return '';
   }
 };
+const readJson = (raw) => {
+  try {
+    const data = JSON.parse(raw);
+    return data && typeof data === 'object' ? data : null;
+  } catch (_e) {
+    return null;
+  }
+};
+// WHAT SETTLES A CALL is the Gateway's own answer: a completion, or its statement that the request failed. A connection
+// that breaks, or a server-error page written by something in front of the Gateway, is not an answer of any kind.
+const unanswered = (what) => Object.assign(new Error(what), { unanswered: true });
 const textOf = (content) => (typeof content === 'string' ? content
   : Array.isArray(content) ? content.map((part) => (typeof part === 'string' ? part : part?.text || '')).join('') : '');
 
@@ -109,7 +122,19 @@ export default async function(req) {
     const staged = run.storage_model === 'staged_v1';
     const svc = base44.asServiceRole.entities;
     const freeSlot = () => (staged ? svc.Run.updateMany({ id: run.id, active_attempt_id: attempt.id }, { $set: { active_attempt_id: '' } }) : null);
-    if (staged && !(await took(svc.Run.updateMany({ id: run.id, active_attempt_id: SLOT_FREE }, { $set: { active_attempt_id: attempt.id } })))) {
+    // The slot is free, or its holder is an attempt that is already closed. The second is what a request leaves behind
+    // when it ends between taking the slot and claiming its attempt: the attempt is then closed as never called, and
+    // nothing is left that would free the slot. No call can be alive under a closed attempt, so the slot passes on, in
+    // one conditional write that names that holder. A holder that is still open keeps it, however old it is.
+    const takeSlot = async () => {
+      const mine = { $set: { active_attempt_id: attempt.id } };
+      if (await took(svc.Run.updateMany({ id: run.id, active_attempt_id: SLOT_FREE }, mine))) return true;
+      const holder = (await rows(svc.Run.filter({ id: run.id })))[0]?.active_attempt_id;
+      const held = holder ? (await rows(svc.RunAttempt.filter({ id: holder })))[0] : null;
+      if (!held?.outcome || held.outcome === 'in_flight') return false;
+      return took(svc.Run.updateMany({ id: run.id, active_attempt_id: holder }, mine));
+    };
+    if (staged && !(await takeSlot())) {
       return refuse(409, 'run_busy', 'Another call of this run has not settled: no overlapping call is started');
     }
     if (!(await took(svc.RunAttempt.updateMany({ id: attempt.id, claim_state: 'unclaimed', outcome: 'in_flight' }, { $set: { claim_state: 'claimed', claimed_at: new Date().toISOString() } })))) {
@@ -126,10 +151,12 @@ export default async function(req) {
         method: 'POST',
         headers: gatewayHeaders(gateway),
         body: JSON.stringify({ model: spec.requested, messages: [{ role: 'user', content: prompt }], max_tokens: MAX_OUTPUT_TOKENS, ...(effort ? { reasoning_effort: effort } : {}) }),
-      });
-      const raw = await response.text();
+      }).catch((e) => { throw unanswered(`the connection to the AI Gateway ended before any response (${e?.message || e})`); });
+      const raw = await response.text().catch((e) => { throw unanswered(`the connection to the AI Gateway ended while its answer was arriving (${e?.message || e})`); });
+      const data = readJson(raw);
+      // The Gateway answers in JSON. A 4xx says the request was not taken up, whoever wrote it, so no call is running.
+      if (!data && !(response.status >= 400 && response.status < 500)) throw unanswered(`HTTP ${response.status} arrived with a body that is not the AI Gateway's`);
       if (!response.ok) throw Object.assign(new Error(detailOf(raw) || `the gateway answered ${response.status}`), { status: response.status });
-      const data = JSON.parse(raw);
       const choice = data?.choices?.[0];
       if (typeof data?.model === 'string') call.effective_model = data.model;
       if (typeof data?.id === 'string') call.request_id = data.id;
@@ -141,6 +168,14 @@ export default async function(req) {
       // it as truncated. Thrown into the failure class below it would be retried, and the same request bought again.
       if (!result.trim() && call.finish_reason !== 'length') throw new Error(`the provider returned no content (finish reason: ${call.finish_reason || 'not reported'})`);
     } catch (error) {
+      // UNANSWERED is not failed. The request was sent and the Gateway's word on it never arrived: the call may still
+      // be running, and it may be billed. Recorded as a failure it would be retried, and the same cognition bought
+      // again beside a call that may be alive. So nothing is recorded, the slot stays taken, and the caller is told
+      // no failure class: the app keeps the attempt unresolved.
+      if (error?.unanswered) {
+        console.error(`[invokeJanusStage] attempt=${attempt.id} call unanswered`, error?.stack || error);
+        return Response.json({ error: `The outcome of this call is not known: ${error.message}`, reason: 'gateway_unanswered' }, { status: 502 });
+      }
       // A settled failure of the call is failure evidence: its class and message only. The stack stays in the logs.
       console.error(`[invokeJanusStage] attempt=${attempt.id} call failed`, error?.stack || error);
       transport = { state: 'failed', evidence: classify(error), message: String(error?.message || error).slice(0, 500), ...(Number.isInteger(error?.status) ? { http_status: error.status } : {}) };
