@@ -169,9 +169,13 @@ describe("continuation identity is the stage's own", () => {
     // UPDATED AGAIN 2026-11-26 (cognitive restoration, same rule II.4): the contract of every reasoning stage changed
     // again (depth and novelty clauses, full inheritance of upstream cognition, richer contracts, transactional
     // refinement), so each moved to .5. Refresh, whose contract did not change, still did not.
-    const changed = ["corpus", "cogito", "animus", "actus", ...INTERSECTION_KEYS, "synthesis", "qualification", "blueprint", "blueprint:assembly",
-      "blueprint:brief", "blueprint:candidates", "blueprint:selection", "blueprint:skeleton", "blueprint:expansion", "blueprint:criteria", "blueprint:critique"];
-    expect(new Set(changed.map(id))).toEqual(new Set(["stage-compiler/2026-11-26.5"]));
+    // UPDATED AGAIN 2026-12-29 (Phase 9 restoration tranche, DIMA's L-010 directive, same rule II.4): the contracts named in
+    // `moved` changed (source readings, the stated search, dependence, carried recommendations, refinement by
+    // operations, the evaluator's own census), so exactly those moved. The contracts in `kept` did not, and did not.
+    const moved = ["corpus", "cogito", "animus", "actus", "blueprint:candidates", "blueprint:skeleton", "blueprint:expansion", "blueprint:assembly", "blueprint:critique", "blueprint", "qualification"];
+    const kept = [...INTERSECTION_KEYS, "synthesis", "blueprint:brief", "blueprint:selection", "blueprint:criteria"];
+    expect(new Set(moved.map(id))).toEqual(new Set(["stage-compiler/2026-12-29.1"]));
+    expect(new Set(kept.map(id))).toEqual(new Set(["stage-compiler/2026-11-26.5"]));
   });
 
   it.each([

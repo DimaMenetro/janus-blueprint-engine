@@ -25,9 +25,12 @@ import { base44 } from "@/api/base44Client";
 import { validateJanusOutput } from "@/components/janus/janusSchema";
 import { beginStage, openAttempt, settleAttempt, settleStage, readAttempt, voidAttempt, releaseSlot, runStatus, readRun } from "@/lib/janus/stageStore";
 import { classifyParseError, parseKeyOf, QUALIFICATION_KEY, STORAGE_MODEL } from "@/lib/janus/stageModel";
-import { QUALITY_CRITERIA, criterionApplies, retryDecision, stageIntegrity, OUTPUT_TRUNCATED } from "@/lib/janus/lifecycleContract";
+import { QUALITY_CRITERIA, criterionApplies, retryDecision, stageIntegrity, OUTPUT_TRUNCATED, RETRY_POLICY } from "@/lib/janus/lifecycleContract";
 import { withCorrection } from "@/lib/janus/stageCompiler";
 import { continuationOf, continuableFor } from "@/lib/janus/executionState";
+import { BP } from "@/lib/janus/blueprintPipeline";
+import { flatText, flatArtifact, quotedIn } from "@/lib/janus/quotes";
+import { statesOperations, realizeRefinement } from "@/lib/janus/blueprintRefinement";
 
 const STAGE_FUNCTION = "invokeJanusStage";
 const NOT_STARTED = "not_started";
@@ -104,10 +107,33 @@ export function parseLLMResponse(result, expectedKey) {
 }
 
 /**
+ * THE EVALUATOR'S EVIDENCE (2026-12-29). A judge is only as independent as what it looked at. So it makes its own census of
+ * what the operator asked for, from the query, and every verdict names the words it rests on. Code looks the words up:
+ * a quotation found in neither the Blueprint nor the query is not evidence, and the evaluation is asked for again.
+ */
+const CENSUS_STATES = ["yes", "partly", "deferred", "no"];
+function evaluationEvidenceErrors(output, inputs) {
+  const e = [], query = inputs?.["@config"]?.queryText, blueprint = inputs?.blueprint;
+  const inQuery = query ? [flatText(query)] : null, anywhere = query && blueprint ? [...inQuery, ...flatArtifact(blueprint)] : null;
+  const census = Array.isArray(output?.census) ? output.census : [];
+  if (!census.length) e.push("qualification.census: list what the operator asks for, from the query itself, each with the words it rests on");
+  census.forEach((c, i) => {
+    if (!c?.obligation || !CENSUS_STATES.includes(c?.carried)) e.push(`qualification.census[${i}]: needs obligation, and carried as exactly one of ${CENSUS_STATES.map(s => `"${s}"`).join(" | ")}`);
+    if (inQuery && !quotedIn(c?.quote, inQuery)) e.push(`qualification.census[${i}].quote: these words are not in the operator's query. Quote it exactly`);
+  });
+  if (!output?.first_reading) e.push("qualification.first_reading: missing");
+  Object.entries(output?.verdicts || {}).forEach(([id, v]) => {
+    if (!v?.quote) e.push(`qualification.verdicts.${id}.quote: the words the verdict rests on are missing`);
+    else if (anywhere && !quotedIn(v.quote, anywhere)) e.push(`qualification.verdicts.${id}.quote: these words are in neither the Blueprint nor the query. Quote exactly what the verdict rests on`);
+  });
+  return e;
+}
+
+/**
  * `inputs` (stage key → the output this revision was compiled from) lets references into another artifact be
  * checked; without it only the artifact's own integrity is.
  */
-export function validateStageOutput(stageKey, output, { inputs } = {}) {
+export function validateStageOutput(stageKey, output, { inputs, settling = false } = {}) {
   if (stageKey === QUALIFICATION_KEY) {
     // Every applicable critique criterion needs a verdict and its evidence. Whether the verdict counts is the contract's call.
     const errors = QUALITY_CRITERIA.filter(c => c.method === "critique" && criterionApplies(c)).flatMap(c => {
@@ -118,6 +144,7 @@ export function validateStageOutput(stageKey, output, { inputs } = {}) {
     // holds its criterion answers to them (qualification.deriveQualification), so they are mandatory output.
     ["intellectual_surplus", "input_restatement", "substantive_errors"].filter(f => !Array.isArray(output?.[f])).forEach(f => errors.push(`qualification.${f}: a list is required (it may be empty)`));
     if (!["yes", "partly", "no"].includes(output?.objective_preservation?.preserved)) errors.push('qualification.objective_preservation.preserved: exactly one of "yes" | "partly" | "no" is required');
+    if (settling) errors.push(...evaluationEvidenceErrors(output, inputs));
     return { validator: "qualification-verdicts", valid: errors.length === 0, errors };
   }
   if (stageKey.startsWith("intersection:")) {
@@ -130,7 +157,8 @@ export function validateStageOutput(stageKey, output, { inputs } = {}) {
   // dependencies resolving to claims, a recommendation citing real claims, a Blueprint with its mandatory parts.
   // A violation is invalid mandatory output (schema_failure, bounded retry) and nothing is built on it. The same
   // function decides at consumption and at completion.
-  errors.push(...stageIntegrity(stageKey, output, { inputs }));
+  // `settling`: the output is being settled under today's contract, so the parts that contract asks for are required.
+  errors.push(...stageIntegrity(stageKey, output, { inputs, settling }));
   return { validator: "janusSchema", valid: errors.length === 0, errors };
 }
 
@@ -138,7 +166,13 @@ export function validateStageOutput(stageKey, output, { inputs } = {}) {
  * Settled-outcome classifier (plan §12.2): a SETTLED transport → the attempt's actual outcome.
  * A failed call keeps the class the function gave it. A returned call is parsed and validated here.
  */
-export function resolveTransport(stageKey, t, integrity) {
+export function resolveTransport(stageKey, t, integrity, { call: n = 1, partial = null } = {}) {
+  // `partial`: what earlier calls of this revision established and this one builds on (a refinement's kept
+  // operations). A call that adds nothing to it — it failed, it was cut off, it could not be read — leaves it as it was.
+  const res = resolveCall(stageKey, t, integrity, n, partial);
+  return res.partial || !partial ? res : { ...res, partial };
+}
+function resolveCall(stageKey, t, integrity, n, partial) {
   if (t.state === "failed") return { outcome: t.evidence, message: `LLM call failed — ${t.message}` };
   const parseKey = parseKeyOf(stageKey);
   let parsed;
@@ -162,14 +196,32 @@ export function resolveTransport(stageKey, t, integrity) {
   // "Contested") are applied once, here. Before, validation ran on the normalized copy and the raw one was stored,
   // so a dependency the validator accepted as step 2 was later read as the string "2" and reported unresolved.
   // The model's exact response stays on the attempt (response_text).
-  const data = normalizeStageOutput(stageKey, parsed.data);
-  const validation = validateStageOutput(stageKey, data, { inputs: integrity });
+  // A REFINEMENT BY OPERATIONS: the answer says what must change and code makes the Blueprint out of it (the exact
+  // answer stays on the attempt). What is validated and stored is the Blueprint, like for every other stage.
+  const byOperations = stageKey === BP.final && statesOperations(parsed.data, integrity);
+  const made = byOperations ? realizeRefinement(parsed.data, integrity, { kept: partial?.kept, last: n >= RETRY_POLICY.max_attempts_per_stage }) : null;
+  const data = normalizeStageOutput(stageKey, made ? made.blueprint : parsed.data);
+  const validation = validateStageOutput(stageKey, data, { inputs: integrity, settling: true });
+  if (made?.errors.length) Object.assign(validation, { valid: false, errors: [...new Set([...made.errors, ...validation.errors])] });
+  const progress = made ? { partial: { kept: made.kept, changes: made.changes, errors: validation.errors } } : {};
   // Parsed but invalid is settled failure evidence (plan §12.2), never successful cognition.
   if (!validation.valid) {
     const shown = validation.errors.slice(0, 5).join("; ") + (validation.errors.length > 5 ? ` (+${validation.errors.length - 5} more)` : "");
-    return { outcome: "schema_failure", message: `Output failed mandatory validation — ${shown}`, output: data, validation };
+    return { outcome: "schema_failure", message: `Output failed mandatory validation — ${shown}`, output: data, validation, ...progress };
   }
-  return { outcome: "succeeded", output: data, validation };
+  return { outcome: "succeeded", output: data, validation, ...progress };
+}
+/**
+ * The result of the last of a revision's settled calls, rebuilt from the durable record. The calls are read in order,
+ * each on what the ones before it established, exactly as the session that made them did. For every stage whose
+ * attempts stand alone this is simply the last call's result.
+ */
+export function resolveCalls(stage, called, integrity) {
+  return called.reduce((prior, a, i) => {
+    const partial = prior?.partial || null;
+    return a.transport ? resolveTransport(stage.stage_key, recordedTransport(a), integrity, { call: i + 1, partial })
+      : { outcome: a.outcome, message: a.error_message, ...(partial ? { partial } : {}) };
+  }, null);
 }
 /** The schema's normalized form of a stage output; a stage the schema does not describe is returned as it is. */
 export function normalizeStageOutput(stageKey, output) {
@@ -192,8 +244,8 @@ async function settleRevision(stage, res, attempts) {
  * `retryAllowed` answers whether another attempt may still be scheduled on this run; when it may not
  * (cancellation, or a run no resume can reach), a retryable failure records `none` and keeps its real outcome.
  */
-async function settleCalled(stage, attempt, transport, n, { slot, retryAllowed, settledBy = "session", endedAt, integrity } = {}) {
-  const res = resolveTransport(stage.stage_key, transport, integrity);
+async function settleCalled(stage, attempt, transport, n, { slot, retryAllowed, settledBy = "session", endedAt, integrity, partial } = {}) {
+  const res = resolveTransport(stage.stage_key, transport, integrity, { call: n, partial });
   let decision = retryDecision(res.outcome, n);
   if (decision === "retry_scheduled" && !(await retryAllowed())) decision = "none";
   await settleAttempt(attempt, { outcome: res.outcome, message: res.message, retryDecision: decision, settledBy, ...(endedAt ? { endedAt } : {}) });
@@ -244,7 +296,7 @@ async function work(stage, prompt, onChange, slot, from = 1, previous = null, in
       return { refused: { reason: t.reason, message } };
     }
 
-    const { res, decision } = await settleCalled(stage, attempt, t, n, { slot, retryAllowed: notCancelled(stage.run_id), integrity });
+    const { res, decision } = await settleCalled(stage, attempt, t, n, { slot, retryAllowed: notCancelled(stage.run_id), integrity, partial: previous?.res?.partial });
     if (decision !== "retry_scheduled") return settleRevision(stage, res, n);
     previous = { res, n };
     if (onChange) await onChange(stage);
@@ -277,14 +329,8 @@ export async function runStage({ prompt, parseKey: _parseKey, onBegan, staged, i
   }
 }
 
-/**
- * The actual result of an attempt whose call settled, rebuilt from durable records: the function's record of
- * the call when it exists (resolved exactly as a live session would have), otherwise what the session that
- * held the response settled the attempt with.
- */
-const lastCallResult = (stage, attempt, integrity) => (attempt.transport
-  ? resolveTransport(stage.stage_key, recordedTransport(attempt), integrity)
-  : { outcome: attempt.outcome, message: attempt.error_message });
+/** The attempts of a revision that made a call which settled, in order. */
+const settledCalls = (attempts) => attempts.filter(a => a.outcome !== "in_flight" && a.outcome !== NOT_STARTED);
 
 /**
  * CONTINUE a revision that is waiting for its next attempt (executionState.continuationOf) — the same RunStage,
@@ -301,7 +347,7 @@ export async function continueStage({ stage, attempts = [], prompt, onBegan, sta
   try {
     if (onBegan) await onBegan(stage);
     return await work(stage, prompt, onBegan, staged !== false, waiting.nextAttempt,
-      { res: lastCallResult(stage, waiting.after, integrity), n: waiting.callsMade }, integrity);
+      { res: resolveCalls(stage, settledCalls(attempts), integrity), n: waiting.callsMade }, integrity);
   } finally {
     unresolved.delete(slotKey);
   }
@@ -323,7 +369,7 @@ async function settleFromLastCall(stage, called, integrity) {
   // No attempt of this revision ever made a call.
   if (!prior) return { record: await settleStage(stage, { notStarted: `${stage.stage_key}: no model call was made for this revision` }) };
   // The function's record of that call is the evidence; it is resolved exactly as a live session would have.
-  if (prior.transport) return settleRevision(stage, resolveTransport(stage.stage_key, recordedTransport(prior), integrity), called.length);
+  if (prior.transport) return settleRevision(stage, resolveCalls(stage, called, integrity), called.length);
   // No record (the function could not write it), but the session that held the response settled the attempt.
   if (prior.outcome !== "succeeded") return settleRevision(stage, { outcome: prior.outcome, message: prior.error_message }, called.length);
   // It settled as succeeded, yet the artifact was never recorded and that session is gone: there is nothing
@@ -365,7 +411,7 @@ async function settleFromLastCall(stage, called, integrity) {
  * Nothing here looks at how old anything is.
  */
 export async function recoverStage(stage, attempts = [], { slot = true, integrity } = {}) {
-  const called = attempts.filter(a => a.outcome !== "in_flight" && a.outcome !== NOT_STARTED); // attempts whose call settled
+  const called = settledCalls(attempts);
   const last = attempts[attempts.length - 1] || null;
   const open = continuableFor(await readRun(stage.run_id), stage.stage_key);
 
@@ -373,7 +419,7 @@ export async function recoverStage(stage, attempts = [], { slot = true, integrit
     // Cases 2 and 3: the function recorded the outcome. The attempt gets its real outcome and the policy's decision.
     const n = called.length + 1;
     const { res, decision } = await settleCalled(stage, last, recordedTransport(last), n,
-      { slot, retryAllowed: async () => open, settledBy: "recovery", endedAt: last.transport.recorded_at, integrity });
+      { slot, retryAllowed: async () => open, settledBy: "recovery", endedAt: last.transport.recorded_at, integrity, partial: resolveCalls(stage, called, integrity)?.partial });
     if (decision === "retry_scheduled") return { awaiting: { stageKey: stage.stage_key, nextAttempt: n + 1 } };
     return settleRevision(stage, res, n);
   }

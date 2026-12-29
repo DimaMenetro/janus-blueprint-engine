@@ -214,6 +214,16 @@ An earlier Phase 6 pass was stopped because Kytheion judged recovery code "convo
 - [ ] T4 live Refresh: direction → retrieval as durable attempts → evidence artifact → assimilation.
 - [ ] T5 attachments, large-document prompt editor, print, qualification in exports.
 
+## PHASE 9 RESTORATION TRANCHE (2026-12-29, L-010) — PHASE 9 STILL OPEN — branch `restoration-plan-update`
+Keep this list exact. Session start: ledger L-009 matched its record; P-1 and P-2 saved; SME state §13 written (Refresh ON, 42 searches); suite 334/334 at the start.
+- [x] **T2 refinement by operations.** `blueprintEdits.js` (addresses, set/extend/add/remove/move/merge, replayable), `blueprintRefinement.js` (applies them, sets confidence, computes dispositions, scope changes and the audit; kept operations persist across attempts and are rebuilt from the recorded answers: `stageRunner.resolveCalls`). The final stage answers in operations whenever it has a base; a whole-document answer is still validated by the older transactional rules (recorded artifacts, inherited tests). `typeLegend` says lists of numbers are numbers.
+- [x] **T3, engine side.** `source_reading` in the four domains (sectioned material only) and `sourceCheck` (brief against the faculties' readings, by code); `landscape` + `grown_from` before candidates; `dependence` for every citation of a step; `carries` on substeps (the way back from Actus); the evaluator's own census, first reading and quotes code looks up (`quotes.js`); the brief is no longer shown to the evaluator.
+  - These parts are required only when a stage SETTLES today (`stageIntegrity({ settling })`), so no recorded revision becomes invalid.
+  - The brief was NOT moved to the front of the run: inherited tests pin the plan order, and no directive names that change. The four readings do its work from there.
+- Template identity `stage-compiler/2026-12-29.1`: four domains, candidates, skeleton, expansion, assembly, critique, blueprint, qualification. Unchanged: refresh, pairs, patterns, brief, selection, criteria. M1's archived prompt is a private file and is unaffected.
+- Tests changed: `phase8Closeout.test.js` identity assertion (rule II.4, marked in place). The stand-in model (`testPlatform.js`) answers the new contracts.
+- [ ] Tests for all of the above · [ ] plan updated in place with the obligation reconciliation · [ ] screens for the new parts · [ ] exports · [ ] print · [ ] attachments and large documents · [ ] Diagnostics model panel · [ ] live Refresh (T4)
+
 ## Next action
 First: M1 (CURRENT FRONTIER at the top of this file). Then continue the boundary list above in order.
 2026-12-29: M1 is DIMA's to authorize and run; it gates the long-call transport, T2b and live runs only. While it waits, follow the session handoff §B13: the completion audit DIMA asked for (L-005), then this boundary list in order (T1 (6), T2, T3, T4, T5; T2b reserved for DIMA; T1 (5b) after the branch decision). Do not start Phase 10. Do not make a paid call without DIMA's approval. Publishing is DIMA's.

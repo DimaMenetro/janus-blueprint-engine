@@ -13,6 +13,7 @@
  * What a stage reads is decided by what it declares (stageCompiler.stageInputs), by meaning. Ids carry the thread.
  */
 import { BP, sourceOutline } from "@/lib/janus/blueprintPipeline";
+import { renderAddressed } from "@/lib/janus/blueprintEdits";
 
 export const DOCTRINE = `STANDING DOCTRINE (binds every Blueprint stage):
 1. OBJECTIVE FIDELITY. The objective in the data block "operator_objective" is the objective. Evidence and feasibility decide the PATH and its gates; they never replace the destination with a narrower, easier or more conventional one. A staged path that still arrives at the full objective is fidelity. Building something smaller under the same name is failure. The ambition_guard entries are reformulations already ruled out.
@@ -41,6 +42,31 @@ const json = (v) => JSON.stringify(v, null, 1);
 const briefBlock = (b) => (b ? [{ label: "operator_objective", text: json(b) }] : []);
 const record = (label, v) => (v ? [{ label, text: json(v) }] : []);
 const header = (config) => `Mode: ${config.executionMode} | Level: ${config.blueprintLevel} | Novelty: ${config.noveltyDial} | Output mode: ${config.outputMode}.`;
+/** A Blueprint as the stages that judge or change it read it: one line per piece, each under its own address. */
+const addressed = (label, blueprint) => (blueprint ? [{ label, text: renderAddressed(blueprint) }] : []);
+/** What code found when it compared the brief with the faculties' own readings of the source (pipeline.sourceCheck). */
+const SOURCE_CHECK_RULE = `THE BRIEF IS A READING, NOT THE SOURCE. The data block "source_check" was computed by code: "set_aside" lists sections of the operator's material the brief treated as holding no obligation although an expert faculty found something in them, with what it found; "unread" lists sections nobody drew anything from. Read those sections in the query yourself. Where one holds something the objective needs, build it in as if the brief had listed it, and say so.`;
+const checkBlock = (h) => (h.sourceCheck ? record("source_check", h.sourceCheck) : []);
+const checkRule = (h) => (h.sourceCheck ? `\n\n${SOURCE_CHECK_RULE}` : "");
+/** The code audit under ids an operation can cite. */
+const auditBlock = (audit) => (audit?.findings?.length ? record("code_audit", { findings: audit.findings.map((f, i) => ({ id: `X${i + 1}`, ...f })) }) : []);
+export const auditIds = (audit) => (audit?.findings || []).map((_, i) => `X${i + 1}`);
+/** The names code would give the next entries, so operations of one answer can refer to what another of them adds. */
+function nextFree(bp) {
+  const top = (xs, f) => Math.max(0, ...(xs || []).map(x => Number(String(x?.[f] ?? "").replace(/^\D+/, "")) || 0)) + 1;
+  return `step ${top(bp.steps, "step")}, acceptance A${top(bp.acceptance, "id")}, component M${top(bp.architecture?.components, "id")}, phase P${top(bp.phases, "id")}`;
+}
+const operationsContract = (base) => `HOW YOU CHANGE IT — OPERATIONS. You do not return the Blueprint. You state what must change and code makes the change, so everything you do not address stays exactly as it is.
+ADDRESSES. Every line of "assembled_draft" begins with the address of that piece. Use addresses exactly as they stand there. What is in brackets is a LABEL (a step's number, an id, or e1, e2, …), never a position to count: steps[1] is step number 1. Labels do not shift when something is added or removed.
+Each operation is { "op", "at", "value", "to", "finding", "why" }:
+- set — replace one value: {"op":"set","at":"steps[3].instructions","value":"the full new text"}. On an entry or an object give only the fields that change: {"op":"set","at":"risk_register[e2]","value":{"mitigation":"..."}}.
+- extend — add to the end of a text, keeping what it says: {"op":"extend","at":"steps[2].validation","value":"..."}.
+- add — a new entry of a list; "at" is the list: {"op":"add","at":"steps[2].specifications","value":{"kind":"algorithm","name":"...","content":"..."}}. A new step: {"op":"add","at":"steps","value":{...}}. A list the draft does not have yet is created. You may leave out the number or id of a new entry; when another operation refers to it, give it yourself. The next free ones are ${nextFree(base)}.
+- remove — take one entry out: {"op":"remove","at":"steps[2].checklist[e3]","why":"..."}. Steps, alternatives and dispositions are never removed.
+- move — put an entry into another list of the same kind: {"op":"move","at":"steps[2].substeps[2c]","to":"steps[5].substeps","why":"..."}.
+- merge — two steps become one: {"op":"merge","at":"steps[4]","to":"steps[3]","value":{"title":"...","instructions":"..."},"why":"..."}. Code unites their lists and redirects every reference; "value" may rewrite the texts.
+"finding" names what the operation answers (F1, E1 or X1; several as "F1, F3"). "why" is your reason: required when no finding is named, for every removal, and whenever an operation defers a requirement the draft carried.
+Operations are applied in order, each on the result of those before it. An operation code cannot apply comes back to you with the reason; the ones it applied are kept.`;
 
 export const BLUEPRINT_SPECS = {
   [BP.brief]: (config, inp, h) => ({
@@ -70,7 +96,13 @@ Generate at least ${n} SERIOUS, materially different solution candidates for the
 
 ${DOCTRINE}
 
-${NOVELTY[config.noveltyDial] || NOVELTY.medium}
+${NOVELTY[config.noveltyDial] || NOVELTY.medium}${checkRule(h)}
+
+SEARCH BEFORE YOU BUILD (landscape). Before you work anything out, lay out the space of answers. List at least ${n * 2} ideas (I1, I2, …), one or two sentences each, that would answer the objective in genuinely different ways.
+- vantage: where the idea comes from. Stand in a different place for each: a single subdomain of this protocol, one of the intersections, one of the formal patterns, or a discipline the query never mentions. Let that expertise see the whole problem as its own. Draw on at least three vantage points; the most distant ones are where the unexpected mechanisms are.
+- likelihood: the probability, from 0 to 1, that a strong conventional expert in the field would propose this idea. Be honest. An idea at 0.6 is the expected answer; one at 0.05 is a tail of the distribution, and the tails are what this search is for.
+- Do not judge the ideas yet and do not repair them. An idea is worth listing when its mechanism could work, not when it is comfortable.
+Then choose the ideas worth working out and develop each into a candidate. grown_from names the ideas a candidate came from; no two candidates grow from the same ones.${config.noveltyDial === "high" ? " At this novelty setting at least one candidate must grow from the less likely half of the landscape." : ""}
 
 RULES FOR CANDIDATES (checked by code where code can check, and by the comparison stage otherwise):
 - Every candidate pursues the FULL objective. objective_fit states how it gets there, including the long-term target.
@@ -80,8 +112,8 @@ RULES FOR CANDIDATES (checked by code where code can check, and by the compariso
 - requirements_at_risk lists, honestly, the requirement ids this candidate serves worst. strongest_case and weakest_point are both required.
 - problem_frame states the real problem beneath the query: the tension or constraint that makes it hard. It is not a paraphrase of the query.
 - epistemic_status is the weakest confidence among the material the candidate rests on.`,
-      context: h.ledger, blocks: briefBlock(inp[BP.brief]),
-      contract: `Output ONLY valid JSON: { "${BP.candidates}": { "problem_frame": "...", "candidates": [{"id":"K1","name":"...","thesis":"...","mechanism":"...","differs_by":"...","objective_fit":"...","key_assumptions":["..."],"mechanism_transfers":[{"source_discipline":"...","source_mechanism":"...","mapping":"...","evaluation":"..."}],"requirements_at_risk":["Q1"],"derived_from":["C1"],"epistemic_status":"Contested","strongest_case":"...","weakest_point":"..."}] } }
+      context: h.ledger, blocks: [...briefBlock(inp[BP.brief]), ...checkBlock(h)],
+      contract: `Output ONLY valid JSON: { "${BP.candidates}": { "problem_frame": "...", "landscape": [{"id":"I1","vantage":"...","idea":"...","likelihood":0.4}], "candidates": [{"id":"K1","name":"...","grown_from":["I3"],"thesis":"...","mechanism":"...","differs_by":"...","objective_fit":"...","key_assumptions":["..."],"mechanism_transfers":[{"source_discipline":"...","source_mechanism":"...","mapping":"...","evaluation":"..."}],"requirements_at_risk":["Q1"],"derived_from":["C1"],"epistemic_status":"Contested","strongest_case":"...","weakest_point":"..."}] } }
 
 ${h.typeLegend(BP.candidates)}`,
     };
@@ -118,6 +150,7 @@ ${DOCTRINE}
 - phases (id P1, P2, …) and scope: what is in, what is deferred (with the reason and what reopens it) and what is out.
 - Every component is built by at least one step and every phase has steps (checked by code). A requirement is carried by the step that actually builds it, not by a step whose title merely mentions it.
 - steps: as many as the real complexity of the objective needs. A step is one buildable unit of work with one main output; a step that fulfils many unrelated requirements is several steps. Number them from 1. Each has a title, a purpose, its phase, the components it touches, depends_on_steps (the NUMBERS of other steps, as numbers), fulfils (requirement ids), derived_from (handles) and confidence: the LOWEST confidence among the claims and recommendations it rests on.
+- dependence (checked by code): for EVERY handle in a step's derived_from, one entry: on (the handle), takes (what exactly this step takes from it: the mechanism, the limit, the relationship, the decision) and if_false (what in this step would have to change if that finding did not hold). If you cannot say what would change, the step does not rest on it: do not cite it. Never give two citations the same "takes".${checkRule(h)}
 
 REQUIREMENT INHERITANCE (checked by code). requirement_dispositions has one entry for EVERY requirement id in "operator_objective":
   implemented — steps build it (name them in "where");
@@ -127,8 +160,8 @@ REQUIREMENT INHERITANCE (checked by code). requirement_dispositions has one entr
 Deferral is for what the evidence or the operator's own gates put later, never for what is merely difficult.
 
 RECOMMENDATION INHERITANCE (checked by code). When the ledger shows Actus recommendations, recommendation_dispositions has one entry for EVERY recommendation id: implemented or integrated (the steps named in "where" must list that id in derived_from, because they really build on it), deferred, or rejected with substantive architectural reasoning.`,
-    context: h.ledger, blocks: [...briefBlock(inp[BP.brief]), ...record("decision", inp[BP.selection]?.decision), ...record("candidates", inp[BP.candidates])],
-    contract: `Output ONLY valid JSON: { "${BP.skeleton}": { "goal": "...", "assumptions": ["..."], "architecture": {"summary":"...","components":[{"id":"M1","name":"...","responsibility":"...","interfaces":["..."]}],"relationships":["..."]}, "phases": [{"id":"P1","name":"...","intent":"..."}], "scope": {"in":["..."],"deferred":[{"item":"...","reason":"...","revisit_when":"..."}],"out":["..."]}, "invariants": ["..."], "decision_points": ["..."], "steps": [{"step":1,"title":"...","purpose":"...","phase":"P1","depends_on_steps":[],"components":["M1"],"fulfils":["Q1"],"derived_from":["C1","corpus:1"],"confidence":"Contested"}], "requirement_dispositions": [{"requirement":"Q1","disposition":"implemented","where":[1],"reasoning":"..."}], "recommendation_dispositions": [{"recommendation":"R1","disposition":"implemented","where":[1],"reasoning":"..."}] } }
+    context: h.ledger, blocks: [...briefBlock(inp[BP.brief]), ...checkBlock(h), ...record("decision", inp[BP.selection]?.decision), ...record("candidates", inp[BP.candidates])],
+    contract: `Output ONLY valid JSON: { "${BP.skeleton}": { "goal": "...", "assumptions": ["..."], "architecture": {"summary":"...","components":[{"id":"M1","name":"...","responsibility":"...","interfaces":["..."]}],"relationships":["..."]}, "phases": [{"id":"P1","name":"...","intent":"..."}], "scope": {"in":["..."],"deferred":[{"item":"...","reason":"...","revisit_when":"..."}],"out":["..."]}, "invariants": ["..."], "decision_points": ["..."], "steps": [{"step":1,"title":"...","purpose":"...","phase":"P1","depends_on_steps":[],"components":["M1"],"fulfils":["Q1"],"derived_from":["C1","corpus:1"],"dependence":[{"on":"C1","takes":"...","if_false":"..."},{"on":"corpus:1","takes":"...","if_false":"..."}],"confidence":"Contested"}], "requirement_dispositions": [{"requirement":"Q1","disposition":"implemented","where":[1],"reasoning":"..."}], "recommendation_dispositions": [{"recommendation":"R1","disposition":"implemented","where":[1],"reasoning":"..."}] } }
 
 ${h.typeLegend(BP.skeleton)}`,
   }),
@@ -142,9 +175,11 @@ ${DOCTRINE}
 
 ${LEVEL[config.blueprintLevel] || LEVEL.L2}
 
-DEPTH. Write each step so that a competent engineer or implementation agent can execute it without having to reinvent the design: what is built, with which structures, interfaces, data, algorithms, parameters and tolerances, in what order, and what decides the open choices. Depth follows the complexity of the step, not a count: a step that carries several requirements needs correspondingly more substeps and tests. inputs and outputs are concrete artifacts. validation says how to verify this step did what it should. Do not repeat the skeleton's purpose as the instructions, and do not answer a hard part with "implement X".`,
+DEPTH. Write each step so that a competent engineer or implementation agent can execute it without having to reinvent the design: what is built, with which structures, interfaces, data, algorithms, parameters and tolerances, in what order, and what decides the open choices. Depth follows the complexity of the step, not a count: a step that carries several requirements needs correspondingly more substeps and tests. inputs and outputs are concrete artifacts. validation says how to verify this step did what it should. Do not repeat the skeleton's purpose as the instructions, and do not answer a hard part with "implement X".${config.blueprintLevel !== "L1" ? `
+
+CARRY THE RECOMMENDATIONS THROUGH (checked by code). Where the skeleton marks a recommendation implemented or integrated in a step, at least one substep of that step does what it advises. That substep lists the recommendation id in carries, so the operator can follow each piece of advice to the work that carries it out. A substep that carries none leaves carries out.` : ""}`,
     context: h.ledger, blocks: [...briefBlock(inp[BP.brief]), ...record("decision", inp[BP.selection]?.decision), ...record("skeleton", inp[BP.skeleton])],
-    contract: `Output ONLY valid JSON: { "${BP.expansion}": { "steps": [{"step":1,"instructions":"...","inputs":["..."],"outputs":["..."],"validation":"..."${config.blueprintLevel !== "L1" ? ',"time_estimate":"...","effort_level":"medium","substeps":[{"substep":"1a","details":"..."}]' : ""}${config.blueprintLevel === "L3" ? ',"interfaces":["..."],"checklist":["..."],"acceptance_tests":["..."],"specifications":[{"kind":"algorithm","name":"...","content":"..."}]' : ""}}] } }
+    contract: `Output ONLY valid JSON: { "${BP.expansion}": { "steps": [{"step":1,"instructions":"...","inputs":["..."],"outputs":["..."],"validation":"..."${config.blueprintLevel !== "L1" ? ',"time_estimate":"...","effort_level":"medium","substeps":[{"substep":"1a","details":"...","carries":["R1"]}]' : ""}${config.blueprintLevel === "L3" ? ',"interfaces":["..."],"checklist":["..."],"acceptance_tests":["..."],"specifications":[{"kind":"algorithm","name":"...","content":"..."}]' : ""}}] } }
 
 ${h.typeLegend(BP.expansion)}`,
   }),
@@ -179,44 +214,79 @@ Examine the draft against the operator's query, the operator_objective and the l
 - epistemic_error: validation logic that can only come out one way, success defined as the absence of an effect, a null result read as proof.
 - omission / implementation_gap: a requirement, interface, control or test the draft does not actually build; a step too thin to execute.
 - contradiction, traceability, avoidable_complexity, weak_alternative (an alternative that was never a serious rival).
-The data block "code_audit" lists what code already found; include each as a finding unless it is wrong, and say why if it is.
-For every finding give where it is, the problem, the evidence and the required_change: a concrete repair. Never propose shrinking the objective or removing an idea as the repair when supplying its mechanism or labelling it honestly would do.
+The data block "code_audit", when there is one, lists what code already found; include each as a finding unless it is wrong, and say why if it is.
+Each line of the draft begins with the address of that piece (for example steps[3].instructions, risk_register[e2].mitigation). For every finding give where it is (the address of the faulty piece; name several when it has several), the problem, the evidence and the required_change: a concrete repair.${checkRule(h)} Never propose shrinking the objective or removing an idea as the repair when supplying its mechanism or labelling it honestly would do.
 objective_check states whether the operator's objective is preserved (yes, partly or no) and what was lost. input_restatement lists the parts of the draft that only restate the operator's own material. genuine_additions lists what the draft truly adds beyond it. An empty findings list is a claim that nothing is wrong; make it only if it is true.`,
-    context: h.ledger, blocks: [...briefBlock(inp[BP.brief]), ...record("assembled_draft", inp[BP.assembly]?.blueprint), ...record("code_audit", inp[BP.assembly]?.audit)],
+    context: h.ledger, blocks: [...briefBlock(inp[BP.brief]), ...checkBlock(h), ...addressed("assembled_draft", inp[BP.assembly]?.blueprint), ...auditBlock(inp[BP.assembly]?.audit)],
     contract: `Output ONLY valid JSON: { "${BP.critique}": { "findings": [{"id":"F1","severity":"major","category":"omission","where":"...","problem":"...","evidence":"...","required_change":"..."}], "objective_check": {"preserved":"partly","lost":["..."]}, "input_restatement": ["..."], "genuine_additions": ["..."], "summary": "..." } }
 
 ${h.typeLegend(BP.critique)}`,
   }),
 
-  [BP.final]: (config, inp, h) => ({
+  /**
+   * THE FINAL BLUEPRINT. With a base (the assembled draft, or in a substantive refinement the evaluated Blueprint) it is
+   * made by OPERATIONS: the model says what must change, code changes it (blueprintEdits, blueprintRefinement). Only a
+   * historical Run, whose re-run has no assembled draft, still generates the whole document.
+   */
+  [BP.final]: (config, inp, h) => {
+    const cycle = inp[REFINE_INPUT], base = cycle?.base || inp[BP.assembly]?.blueprint;
+    return base ? operationsSpec(config, inp, h, base, cycle) : wholeSpec(config, inp, h);
+  },
+};
+
+const FINAL_AUTHOR = (config) => `You are the Janus Blueprint Module — the culmination of a multi-domain cognitive architecture, and the final author of this ${config.outputMode}. ${header(config)}`;
+const alternativesRule = (h) => (h.minAlternatives ? `alternative_approaches REQUIRED: at least ${h.minAlternatives} serious, materially different alternative${h.minAlternatives === 1 ? "" : "s"}, each with name, pros, cons, why_not_chosen.` : "");
+
+function operationsSpec(config, inp, h, base, cycle) {
+  const critique = cycle ? { findings: cycle.deficiencies } : inp[BP.critique], answered = cycle ? "E" : "F";
+  return {
     title: "DOMAIN: BLUEPRINT (Executable Deliverable)",
-    instructions: `You are the Janus Blueprint Module — the culmination of a multi-domain cognitive architecture, and the final author of this ${config.outputMode}. ${header(config)}
-${inp[REFINE_INPUT] ? `SUBSTANTIVE REFINEMENT — cycle ${inp[REFINE_INPUT].cycle} of ${inp[REFINE_INPUT].max}. The data block "assembled_draft" is the Blueprint an independent evaluation did NOT qualify; it is your base, and "the draft" below means it. The data block "critique" lists each quality criterion it failed (E1, E2, …) with the evaluator's evidence. These are failures of reasoning, not of format: repair them in substance — supply the missing mechanism, restore the lost part of the objective, replace the weak alternative, correct the invalid test logic, deepen what a builder could not execute. Do not answer the evaluation in prose and do not lower the Blueprint's ambition to escape a finding. Produce the COMPLETE Blueprint again: everything the evaluation did not fault returned word for word, and each deficiency answered by a declared change.`
-  : inp[BP.assembly] ? `The data block "assembled_draft" is the Blueprint assembled by code from the validated candidate decision, skeleton, expansion and criteria. Produce the COMPLETE final Blueprint: every part of the draft carried forward in full and repaired where it is deficient. You are refining a finished design, not summarising it and not starting again.` : "Produce a concrete, executable plan that synthesizes ALL prior domain expertise into actionable wisdom."}
-${h.minAlternatives ? `alternative_approaches REQUIRED: at least ${h.minAlternatives} serious, materially different alternative${h.minAlternatives === 1 ? "" : "s"}, each with name, pros, cons, why_not_chosen.` : ""}
+    instructions: `${FINAL_AUTHOR(config)}
+${cycle ? `SUBSTANTIVE REFINEMENT — cycle ${cycle.cycle} of ${cycle.max}. The data block "assembled_draft" is the Blueprint an independent evaluation did NOT qualify; it is your base, and "the draft" below means it. The data block "critique" lists each quality criterion it failed (E1, E2, …) with the evaluator's evidence. These are failures of reasoning, not of format: repair them in substance — supply the missing mechanism, restore the lost part of the objective, replace the weak alternative, correct the invalid test logic, deepen what a builder could not execute. Do not answer the evaluation in prose and do not lower the Blueprint's ambition to escape a finding.`
+    : `The data block "assembled_draft" is the Blueprint assembled by code from the validated candidate decision, skeleton, expansion and criteria. You take it from finished to exceptional.`} You are refining a finished design, not summarising it and not starting again.
 
 ${DOCTRINE}
 
-REFINEMENT RULES (checked by code):
-1. Repair every item in the data block "code_audit". ${inp[BP.critique] || inp[REFINE_INPUT] ? 'Answer EVERY finding in the data block "critique" in refinement.dispositions: "resolved" with the change you made and where, or "declined" with the reason.' : ""}
-2. Never drop a step of the draft. Add steps where a requirement or a finding needs them, and deepen thin ones.
-2a. PRESERVE SUBSTANCE (checked by code). Every part of the draft you were not asked to change is returned in full, word for word: every substep, checklist item, input, output, interface, acceptance test, acceptance entry, risk, assumption, invariant, phase, component and alternative. A list may grow or be rewritten better; it never comes back with fewer entries, and a detailed entry is never replaced by a shorter paraphrase of itself. If an entry is genuinely wrong and must go, name its path (for example "steps[2].checklist") in refinement.removals with the reason.
-2c. REFINEMENT IS A TRANSACTION (checked by code, word for word). Whatever you do change — rewrite, deepen, reorganise, replace — you declare in refinement.changes: the path (for example "goal", "steps[3].instructions", "steps[2].substeps[2b]", "architecture", "acceptance[A2]"), what you did, and the finding id it answers or your reason. Anything that differs from the draft and is not declared rejects the output; a declared path where nothing differs rejects it too. A finding you mark "resolved" must be the finding of at least one declared change. You are free to make large improvements: add mechanisms, restructure the architecture, revise an assumption, add steps. Declare them. A change must leave the Blueprint saying MORE that is true and buildable, never less.
-2b. A step's confidence in the draft was set by code to the weakest confidence of the material it cites. Do not raise it. It changes only if what the step cites in derived_from changes.
-3. Never weaken a requirement silently. A requirement the draft implements or integrates stays carried, unless refinement.scope_changes names it and gives the reason.
-4. Repair by supplying what is missing: the mechanism, the test, the interface, the step. Do not repair by making the plan smaller, safer or more conventional, and do not remove an idea whose only fault is that it is new.
-5. Every step must be traceable to the synthesis insights and domain constraints supplied as prior stage outputs, and the Blueprint must respect the Animus ethical boundaries.
-6. TRACEABILITY (checked by code): every step lists in derived_from the handles of the prior material it is built on, exactly as they appear in the prior stage outputs — claim ids, recommendation ids, corpus:<n>, animus:<n>, intersection ids shown in brackets, pattern:<id>. Never invent a handle. depends_on_steps holds step NUMBERS, as numbers.
-7. CONFIDENCE (checked by code): every step carries confidence — the LOWEST confidence among the claims and recommendations it rests on (Established, Contested or Speculative). Never label a step stronger than its weakest support.
-8. If the physics and the mathematics check out, precedent does not matter. This protocol exists to find solutions that conventional thinking misses.`,
+${operationsContract(base)}
+
+WHAT YOU OWE THE DRAFT (checked by code):
+1. ASSESS FIRST. In "assessment" say, before you change anything, what most limits this Blueprint and what the strongest version of it would hold that this one does not. Then make the operations that close that distance. The findings are the least you repair, never the ceiling of what you improve.
+2. ${critique ? `Answer EVERY finding in the data block "critique": at least one operation names it in "finding", or it stands in "declined" with the reason it is wrong. A finding is repaired by the operation that changes the Blueprint, never by a sentence saying so.` : "Repair what is weak."} ${!cycle && inp[BP.assembly]?.audit?.findings?.length ? 'Repair every item of the data block "code_audit" (X1, X2, …) as well: code checks each of them again on your result.' : ""}
+3. PRESERVE SUBSTANCE (checked by code). You may make large changes: add mechanisms and steps, restructure the architecture, merge or split work, revise an assumption, resolve a contradiction. A change leaves the Blueprint saying MORE that is true and buildable, never less: a detailed text is never replaced by a shorter paraphrase of itself. What an operation takes out stays on the record in refinement.removals and what it rewrites in refinement.changes, each beside your reason, and the independent evaluator is shown both.
+4. Repair by supplying what is missing: the mechanism, the test, the interface, the step. Do not repair by making the plan smaller, safer or more conventional, and do not take out an idea whose only fault is that it is new.
+5. Never weaken a requirement silently. An operation that turns a carried requirement into a deferred or alternative one says in "why" which gate or evidence demands it.
+6. TRACEABILITY. Every step lists in derived_from the handles of the prior material it is built on, exactly as they appear in the prior stage outputs. When you add a handle, add its dependence too: {"op":"add","at":"steps[2].dependence","value":{"on":"C4","takes":"...","if_false":"..."}}. Never invent a handle.
+7. CONFIDENCE. A step's confidence was set by code to the weakest confidence of the material it cites. Do not raise it. Code sets it again whenever what the step cites changes.
+8. The plan holds together after your changes: every component is built by a step, every phase has one, every dependency names an existing step.
+9. If the physics and the mathematics check out, precedent does not matter. This protocol exists to find solutions that conventional thinking misses.${checkRule(h)}`,
     context: h.ledger,
-    blocks: inp[REFINE_INPUT]
-      ? [...briefBlock(inp[BP.brief]), ...record("assembled_draft", inp[REFINE_INPUT].base), ...record("critique", { findings: inp[REFINE_INPUT].deficiencies })]
-      : [...briefBlock(inp[BP.brief]), ...record("assembled_draft", inp[BP.assembly]?.blueprint), ...record("code_audit", inp[BP.assembly]?.audit), ...record("critique", inp[BP.critique])],
+    blocks: [...briefBlock(inp[BP.brief]), ...checkBlock(h), ...addressed("assembled_draft", base), ...(cycle ? [] : auditBlock(inp[BP.assembly]?.audit)), ...record("critique", critique)],
     untrusted: h.untrusted,
-    contract: `Output ONLY valid JSON with the "blueprint" key. Carry forward every field of the assembled draft (goal, objective, pathway, assumptions, selected_strategy, alternative_approaches, architecture, phases, scope, invariants, decision_points, steps, success_criteria, acceptance, outcome_interpretation, risk_register, requirement_dispositions, recommendation_dispositions) and add "refinement":
-{ "blueprint": { "goal": "...", "assumptions": ["..."], "alternative_approaches": [{"name":"...","pros":["..."],"cons":["..."],"why_not_chosen":"..."}], "steps": [{"step":1,"title":"...","instructions":"...","inputs":["..."],"outputs":["..."],"validation":"...","depends_on_steps":[],"derived_from":["C1","corpus:1"],"confidence":"Contested"}], "success_criteria": ["..."], "risk_register": [{"risk":"...","impact":"med","mitigation":"..."}], "refinement": {"dispositions":[{"finding":"F1","action":"resolved","change":"...","reason":"..."}],"scope_changes":[{"requirement":"Q1","what":"...","reason":"..."}],"removals":[],"changes":[{"path":"steps[1].instructions","finding":"F1","what":"...","reason":"..."}],"summary":"..."} } }
+    contract: `Output ONLY valid JSON with the "blueprint" key, holding the operations (never the Blueprint itself):
+{ "blueprint": { "assessment": "...", "operations": [{"op":"set","at":"steps[1].instructions","value":"...","finding":"${answered}1","why":"..."}], "declined": [{"finding":"${answered}2","reason":"..."}], "summary": "what this refinement changed, and why the Blueprint is stronger for it" } }
+
+${h.typeLegend(BP.final, 'FIELD TYPES OF A BLUEPRINT (checked by code: an operation whose value has the wrong type, or a word outside an allowed set, is refused). The fields named "required" are what a NEW entry must hold:')}`,
+  };
+}
+
+function wholeSpec(config, inp, h) {
+  return {
+    title: "DOMAIN: BLUEPRINT (Executable Deliverable)",
+    instructions: `${FINAL_AUTHOR(config)}
+Produce a concrete, executable plan that synthesizes ALL prior domain expertise into actionable wisdom.
+${alternativesRule(h)}
+
+${DOCTRINE}
+
+RULES (checked by code):
+1. Every step must be traceable to the synthesis insights and domain constraints supplied as prior stage outputs, and the Blueprint must respect the Animus ethical boundaries.
+2. TRACEABILITY: every step lists in derived_from the handles of the prior material it is built on, exactly as they appear in the prior stage outputs — claim ids, recommendation ids, corpus:<n>, animus:<n>, intersection ids shown in brackets, pattern:<id>. Never invent a handle. depends_on_steps holds step NUMBERS, as numbers.
+3. CONFIDENCE: every step carries confidence — the LOWEST confidence among the claims and recommendations it rests on (Established, Contested or Speculative). Never label a step stronger than its weakest support.
+4. If the physics and the mathematics check out, precedent does not matter. This protocol exists to find solutions that conventional thinking misses.`,
+    context: h.ledger, untrusted: h.untrusted,
+    contract: `Output ONLY valid JSON with the "blueprint" key:
+{ "blueprint": { "goal": "...", "assumptions": ["..."], "alternative_approaches": [{"name":"...","pros":["..."],"cons":["..."],"why_not_chosen":"..."}], "steps": [{"step":1,"title":"...","instructions":"...","inputs":["..."],"outputs":["..."],"validation":"...","depends_on_steps":[],"derived_from":["C1","corpus:1"],"confidence":"Contested"}], "success_criteria": ["..."], "risk_register": [{"risk":"...","impact":"med","mitigation":"..."}] } }
 
 ${h.typeLegend(BP.final)}`,
-  }),
-};
+  };
+}

@@ -274,8 +274,13 @@ export function evaluatorConsistency(output) {
   if (Array.isArray(output.intellectual_surplus) && !output.intellectual_surplus.some(s => typeof s === "string" && /[\p{L}\p{N}]/u.test(s)))
     held.non_obviousness = "The evaluator identified nothing the Blueprint adds beyond the operator's own material, so it cannot pass as non-obvious.";
   const kept = output.objective_preservation?.preserved;
+  // Its own census, taken from the query before it judged: an obligation it found and the Blueprint does not carry is
+  // a lost part of the objective, whatever the summary answer says.
+  const uncarried = (output.census || []).filter(c => c?.carried === "no").map(c => c.obligation);
   if (kept && kept !== "yes")
     held.feasibility_without_domestication = `The evaluator found the operator's objective ${kept === "no" ? "replaced" : "only partly preserved"}${output.objective_preservation.lost?.length ? ` (lost: ${output.objective_preservation.lost.join("; ")})` : ""}.`;
+  else if (uncarried.length)
+    held.feasibility_without_domestication = `The evaluator's own census of the query found ${uncarried.length === 1 ? "an obligation" : `${uncarried.length} obligations`} the Blueprint neither carries nor defers with a reason: ${uncarried.join("; ")}.`;
   const blocking = (output.substantive_errors || []).filter(x => x?.severity === "blocking").map(x => x.error);
   if (blocking.length) held.adversarial_robustness = `The evaluator recorded blocking errors of substance: ${blocking.join("; ")}.`;
   return held;
@@ -368,7 +373,8 @@ export function deriveQualification(view, lifecycle = view.run.status) {
     strongestObjection: evaluation?.output?.strongest_objection || null,
     // The evaluator's findings on what was submitted versus what came back, as recorded.
     findings: evaluation ? { intellectual_surplus: evaluation.output.intellectual_surplus || null, input_restatement: evaluation.output.input_restatement || null,
-      objective_preservation: evaluation.output.objective_preservation || null, substantive_errors: evaluation.output.substantive_errors || null } : null,
+      objective_preservation: evaluation.output.objective_preservation || null, substantive_errors: evaluation.output.substantive_errors || null,
+      first_reading: evaluation.output.first_reading || null, census: evaluation.output.census || null } : null,
     evaluationStageId: evaluation?.id || null,
   };
 }

@@ -12,6 +12,9 @@ const PATTERN_DEPTH = {
   empathy_driven_strategy: { actors: rows(["actor", "motivation", "non_rational_drivers", "predicted_behavior", "strategy_response"]) },
 };
 
+// What a faculty finds in the sections of the operator's own material, read before any summary of it exists.
+const SOURCE_READING = rows(["section", "reading"]);
+
 export const JANUS_SCHEMA = {
   type: "object",
   properties: {
@@ -42,6 +45,7 @@ export const JANUS_SCHEMA = {
           name: { type: "string" }, operation: { type: "string" }, relationships: { type: "string" }, limits: { type: "string" } } } },
         system_model: { type: "string" },
         enabling_dependencies: { type: "array", items: { type: "string" } },
+        source_reading: SOURCE_READING,
         // v2.0 — Subdomain Perspectives
         subdomains: {
           type: "object",
@@ -105,7 +109,8 @@ export const JANUS_SCHEMA = {
           name: { type: "string" }, variables: { type: "string" }, relations: { type: "string" }, predicts: { type: "string" } } } },
         associative_leaps: { type: "array", items: { type: "object", properties: {
           from: { type: "string" }, to: { type: "string" }, bridge: { type: "string" }, payoff: { type: "string" } } } },
-        open_questions: { type: "array", items: { type: "string" } }
+        open_questions: { type: "array", items: { type: "string" } },
+        source_reading: SOURCE_READING
       }
     },
 
@@ -136,6 +141,7 @@ export const JANUS_SCHEMA = {
         moral_reasoning: { type: "array", items: { type: "object", properties: {
           question: { type: "string" }, rules_view: { type: "string" }, outcomes_view: { type: "string" }, virtue_view: { type: "string" }, verdict: { type: "string" } } } },
         affirmed_pursuits: { type: "array", items: { type: "string" } },
+        source_reading: SOURCE_READING,
         stakeholders: { type: "array", items: { type: "object", properties: { who: { type: "string" }, stake: { type: "string" }, autonomy_risk: { type: "string" } } } }
       }
     },
@@ -203,7 +209,8 @@ export const JANUS_SCHEMA = {
         },
         // Final Form — branching strategy and the work that makes the objective reachable.
         strategic_branches: { type: "array", items: { type: "object", properties: { branch: { type: "string" }, trigger: { type: "string" }, response: { type: "string" } } } },
-        enabling_work: { type: "array", items: { type: "string" } }
+        enabling_work: { type: "array", items: { type: "string" } },
+        source_reading: SOURCE_READING
       }
     },
 

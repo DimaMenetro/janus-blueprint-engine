@@ -316,7 +316,7 @@ export async function evaluateStage({ runId, action, origin, onDurableChange = a
     const attempts = view.attempts[stage.id] || [];
     const identity = await verifyContinuation(view, stage);
     if (!identity.ok) return { blocked: { stageKey: QUALIFICATION_KEY, revision: stage.revision, nextAttempt: continuationOf(stage, attempts)?.nextAttempt, reasons: identity.reasons } };
-    res = await continueStage({ stage, attempts, prompt: identity.prompt, staged: true, onBegan: () => onDurableChange(runId) });
+    res = await continueStage({ stage, attempts, prompt: identity.prompt, staged: true, integrity: recordedInputs(view, stage), onBegan: () => onDurableChange(runId) });
   } else {
     res = await executeStage({ view, stageKey: QUALIFICATION_KEY, origin, onBegan: () => onDurableChange(runId) });
   }

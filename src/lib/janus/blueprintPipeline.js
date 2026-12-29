@@ -55,16 +55,20 @@ export function sourceOutline(queryText = "") {
 }
 
 /**
- * WHERE THE READINGS DISAGREE (code, 2026-12-29). The objective brief is one reading of the operator's material; the four
- * faculties made theirs independently of it. A section the brief set aside as context although at least two faculties
- * found something in it is the shape of an obligation about to be lost. It is named here, from recorded artifacts
- * alone, and shown to every stage that builds on the brief, so it is restored before it becomes an omission.
+ * THE BRIEF AGAINST THE OTHER READINGS (code, 2026-12-29). The objective brief is one reading of the operator's material;
+ * each faculty made its own, independently of it. Two things an omission looks like are computed from the recorded
+ * artifacts alone and shown to every stage that builds on the brief, so that it is restored before it propagates:
+ *   set_aside   sections the brief marked as context in which a faculty nevertheless found something, with what it found;
+ *   unread      sections the brief drew no requirement from and no faculty engaged with.
+ * Null when the material has no sections or no reading of it was recorded.
  */
-export function sourceDisputes(queryText, brief, domains = {}) {
-  const aside = new Set(arr(brief?.coverage).filter(c => c?.disposition === "context").map(c => c.section));
-  return sourceOutline(queryText).filter(s => aside.has(s.id)).map(s => ({ ...s,
-    found: Object.entries(domains).flatMap(([name, a]) => arr(a?.source_reading).filter(r => r?.section === s.id && said(r.reading)).map(r => ({ by: name, reading: r.reading }))) }))
-    .filter(s => new Set(s.found.map(f => f.by)).size >= 2);
+export function sourceCheck(queryText, brief, domains = {}) {
+  const outline = sourceOutline(queryText), readings = Object.entries(domains).flatMap(([by, a]) => arr(a?.source_reading).filter(r => said(r?.reading)).map(r => ({ by, ...r })));
+  if (!outline.length || !brief || !readings.length) return null;
+  const drawn = new Set(arr(brief.coverage).filter(c => c?.disposition === "requirements").map(c => c.section));
+  const open = outline.filter(s => !drawn.has(s.id)).map(s => ({ section: s.id, title: s.title, found: readings.filter(r => r.section === s.id).map(r => `${r.by}: ${r.reading}`) }));
+  const set_aside = open.filter(s => s.found.length), unread = open.filter(s => !s.found.length).map(s => `${s.section} — ${s.title}`);
+  return set_aside.length || unread.length ? { set_aside, unread } : null;
 }
 
 // ── Schemas ────────────────────────────────────────────────────────
@@ -110,18 +114,18 @@ export const BLUEPRINT_SCHEMA = obj({
   success_criteria: strs, acceptance: ACCEPTANCE, outcome_interpretation: OUTCOMES, risk_register: RISKS,
   requirement_dispositions: DISPOSITION("requirement", REQUIREMENT_DISPOSITIONS),
   recommendation_dispositions: DISPOSITION("recommendation", RECOMMENDATION_DISPOSITIONS),
-  refinement: obj({
+  // The record of the refinement that made this Blueprint. Code writes it (blueprintRefinement).
+  refinement: byCode(obj({
+    assessment: str, summary: str,
     dispositions: list({ finding: str, action: { type: "string", enum: ["resolved", "declined"] }, change: str, reason: str }, ["finding", "action"]),
     scope_changes: list({ requirement: str, what: str, reason: str }, ["what", "reason"]),
     removals: list({ path: str, reason: str }, ["path", "reason"]),
     // `before`: what the change replaced, in readable form, so a change can be judged against what it took away.
-    changes: list({ path: str, finding: str, what: str, reason: str, before: byCode(str) }, ["path", "what"]),
-    summary: str,
-    // A refinement made by operations (blueprintEdits): the operations that make this Blueprint out of its base, the
-    // ones that could not be applied, and what the code audit still finds. Written by code, never asked of a model.
-    method: byCode(str), operations: byCode({ type: "array", items: { type: "object" } }),
-    not_applied: byCode(list({ operation: str, reason: str })), still_open: byCode(strs),
-  }),
+    changes: list({ path: str, finding: str, what: str, reason: str, before: str }, ["path", "what"]),
+    // Made by operations: the operations that turn the base into this Blueprint (replaying them proves the record),
+    // the ones that could not be applied, and what the code audit still finds.
+    method: str, operations: { type: "array", items: { type: "object" } }, not_applied: list({ operation: str, reason: str }), still_open: strs,
+  })),
 });
 
 export const PIPELINE_SCHEMAS = {

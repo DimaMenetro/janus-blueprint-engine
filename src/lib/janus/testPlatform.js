@@ -76,16 +76,19 @@ const blockOf = (prompt, label) => {
   const m = prompt.match(new RegExp(`label=${label}>>>\\n([\\s\\S]*?)\\n<<<END_JANUS_DATA>>>`));
   return m ? JSON.parse(m[1].split("\n").map(l => l.replace(/^│ ?/, "")).join("\n")) : null;
 };
-// A substantive refinement: the evaluated Blueprint returned word for word, with one declared addition answering
-// every deficiency it was given.
-const refinedFrom = (prompt) => {
-  const base = blockOf(prompt, "assembled_draft"), found = blockOf(prompt, "critique").findings;
-  return { ...base, success_criteria: [...base.success_criteria, `Refined in cycle ${prompt.match(/cycle (\d+) of/)[1]}`],
-    refinement: { dispositions: found.map(f => ({ finding: f.id, action: "resolved", change: "Added the missing success criterion" })),
-      changes: found.map(f => ({ path: "success_criteria", finding: f.id, what: "Added a criterion" })) } };
+// The answer today's final-stage contract asks for (2026-12-29): the operations that change the base, never the
+// Blueprint. The same two repairs as `blueprintFor` below states as a whole document; in a substantive refinement, one
+// addition that answers every deficiency it was given.
+const operationsFor = (prompt) => {
+  const found = (blockOf(prompt, "critique")?.findings || []).map(f => f.id);
+  const cycle = prompt.match(/SUBSTANTIVE REFINEMENT — cycle (\d+) of/)?.[1];
+  return { assessment: "The plan is sound and thin at its interfaces", summary: "Repaired what was found", declined: [], operations: cycle
+    ? [{ op: "add", at: "success_criteria", value: `Refined in cycle ${cycle}`, finding: found.join(", ") }]
+    : [{ op: "set", at: "goal", value: "Pilot", why: "The pilot is the deliverable" },
+      ...(found.length ? [{ op: "add", at: "steps[1].interfaces", value: ["Operator console API"], finding: found.join(", ") }] : [])] };
 };
+/** What a model that returns the whole document returns: the form artifacts before 2026-12-29 were made in. */
 const blueprintFor = (prompt = "") => {
-  if (prompt.includes("SUBSTANTIVE REFINEMENT — cycle")) return refinedFrom(prompt);
   const draft = assembleBlueprint(Object.fromEntries(["brief", "candidates", "selection", "skeleton", "expansion", "criteria"].map(k => [`blueprint:${k}`, PIPELINE[`blueprint:${k}`](prompt)])));
   const critiqued = withActus(prompt);
   return {
@@ -107,19 +110,21 @@ function dispositions(prompt = "") {
     ...(withActus(prompt) ? { recommendation_dispositions: [{ recommendation: "R1", disposition: "implemented", where: [2], reasoning: "Step 2 is the pilot" }] } : {}),
   };
 }
-const planStep = (n, title, derived_from) => ({ step: n, title, purpose: `Purpose of ${title}`, phase: "P1", depends_on_steps: n > 1 ? [1] : [], fulfils: n === 1 ? ["Q1"] : [], derived_from, confidence: "Contested" });
+const planStep = (n, title, derived_from) => ({ step: n, title, purpose: `Purpose of ${title}`, phase: "P1", depends_on_steps: n > 1 ? [1] : [], fulfils: n === 1 ? ["Q1"] : [], derived_from,
+  dependence: derived_from.map(on => ({ on, takes: `What step ${n} takes from ${on}`, if_false: `Step ${n} would be planned differently` })), confidence: "Contested" });
 const planFor = (prompt) => [
   planStep(1, "Scope", ["C1", "corpus:1"]),
   ...(withActus(prompt) ? [planStep(2, "Pilot", ["R1", "animus:1"])] : []),
   ...(withPatterns(prompt) ? [planStep(3, "Scale", [PAIRS[0].id, `pattern:${PATTERNS[0].id}`])] : []),
 ];
-const candidate = (n) => ({ id: `K${n}`, name: `Approach ${n}`, thesis: `Thesis ${n}`, mechanism: `Mechanism ${n}: how approach ${n} works`, differs_by: `Axis ${n}`,
+const idea = (n) => ({ id: `I${n}`, vantage: `Vantage ${n % 4}`, idea: `Idea ${n}`, likelihood: 0.9 - n / 10 });
+const candidate = (n) => ({ id: `K${n}`, name: `Approach ${n}`, grown_from: [`I${n * 2}`], thesis: `Thesis ${n}`, mechanism: `Mechanism ${n}: how approach ${n} works`, differs_by: `Axis ${n}`,
   objective_fit: `Reaches the full objective by route ${n}`, epistemic_status: "Contested", strongest_case: `Case for ${n}`, weakest_point: `Weak point of ${n}` });
 const PIPELINE = {
   "blueprint:brief": () => ({ objective: "A city-wide autonomous transit service", pathway: "Pilot one district, then scale on evidence",
     requirements: [{ id: "Q1", text: "Run a bounded pilot before scaling", kind: "capability", priority: "must", basis: "the query" }],
     ambition_guard: ["A feasibility study with no pilot"] }),
-  "blueprint:candidates": () => ({ problem_frame: "Trust has to be earned faster than the service scales", candidates: [1, 2, 3, 4].map(candidate) }),
+  "blueprint:candidates": () => ({ problem_frame: "Trust has to be earned faster than the service scales", landscape: [1, 2, 3, 4, 5, 6, 7, 8].map(idea), candidates: [1, 2, 3, 4].map(candidate) }),
   "blueprint:selection": () => ({
     comparison: [1, 2, 3, 4].map(n => ({ candidate: `K${n}`, assessment: { corpus: "c", cogito: "g", animus: "a", actus: "t", synthesis: "s", operator_requirements: "Meets Q1" },
       strongest_attack: `Attack on ${n}`, survives: n === 1 ? "yes" : "weakened", conclusion: `Finding on ${n}` })),
@@ -130,7 +135,7 @@ const PIPELINE = {
   "blueprint:skeleton": (prompt) => ({ goal: "A city-wide autonomous transit service, reached through a district pilot", assumptions: ["a"],
     phases: [{ id: "P1", name: "Pilot" }], steps: planFor(prompt), ...dispositions(prompt) }),
   "blueprint:expansion": (prompt) => ({ steps: planFor(prompt).map(s => ({ step: s.step, instructions: "Do it", inputs: ["i"], outputs: ["o"], validation: "Check it",
-    substeps: [{ substep: `${s.step}a`, details: "d" }], acceptance_tests: ["t"] })) }),
+    substeps: [{ substep: `${s.step}a`, details: "d", ...(s.derived_from.includes("R1") ? { carries: ["R1"] } : {}) }], acceptance_tests: ["t"] })) }),
   "blueprint:criteria": () => ({ success_criteria: ["s"], acceptance: [{ id: "A1", criterion: "The pilot ran", verifies: ["Q1"], method: "Inspection", evidence: "Logs" }],
     outcome_interpretation: { positive: "Scale", null: "Hold", contradictory: "Re-examine the frame", inconclusive: "Extend the pilot" },
     risk_register: [{ risk: "r", impact: "med", mitigation: "m" }] }),
@@ -146,10 +151,14 @@ const OUT = {
   synthesis: { key_takeaways: ["k"], constraint_collisions: [], limitation_foreground: "l",
     ...Object.fromEntries(PATTERNS.map(p => [p.id, Object.fromEntries(p.fields.map(f => [f, f === "probability_wave" ? ["w"] : "v"]))])) },
 };
-// The independent evaluator: passes every critique criterion unless a test seeds a verdict.
-const evaluation = () => ({
+/** The operator's query as a compiled prompt shows it: what an evaluator quotes from. */
+const queryOf = (prompt) => prompt.match(/plane=operator label=query>>>\n([\s\S]*?)\n<<<END_JANUS_DATA>>>/)[1].split("\n").map(l => l.replace(/^│ ?/, "")).find(l => /\p{L}/u.test(l));
+// The independent evaluator: its own census of the query, its first reading, and a pass on every critique criterion
+// unless a test seeds a verdict.
+const evaluation = (prompt) => ({
+  census: llm.findings.census ?? [{ quote: queryOf(prompt), obligation: "Answer the question as it was asked", carried: "yes", where: [1] }], first_reading: "A plan someone could start on",
   verdicts: Object.fromEntries(QUALITY_CRITERIA.filter(c => c.method === "critique" && c.hard)
-    .map(c => [c.id, { verdict: llm.verdicts[c.id] || "pass", reason: `${c.id} evidence` }])),
+    .map(c => [c.id, { quote: queryOf(prompt), verdict: llm.verdicts[c.id] || "pass", reason: `${c.id} evidence` }])),
   strongest_objection: "o",
   intellectual_surplus: llm.findings.intellectual_surplus ?? ["A staged trust mechanism the query did not contain"], input_restatement: [],
   objective_preservation: llm.findings.objective_preservation ?? { preserved: "yes", lost: [] }, substantive_errors: llm.findings.substantive_errors ?? [],
@@ -304,9 +313,9 @@ const model = async (prompt) => {
   if (llm.invalidOn === key || times(llm.invalidTimes)) return { [key]: INVALID[key] || { insight: `${key} insight only` } };
   if (llm.sequence[key]?.length) return { [key]: clone(llm.sequence[key].shift()) }; // one seeded output per call, in order
   if (llm.override[key]) return { [key]: clone(llm.override[key]) }; // structurally valid output a test wants to seed
-  if (key === "blueprint") return { blueprint: blueprintFor(prompt) };
+  if (key === "blueprint") return { blueprint: prompt.includes("HOW YOU CHANGE IT — OPERATIONS") ? operationsFor(prompt) : blueprintFor(prompt) };
   if (PIPELINE[key]) return { [key]: PIPELINE[key](prompt) };
-  if (key === "qualification") return { qualification: evaluation() };
+  if (key === "qualification") return { qualification: evaluation(prompt) };
   return { [key]: OUT[key] || { insight: `${key} insight`, tension: `${key} tension`, resolution: `${key} resolution` } };
 };
 

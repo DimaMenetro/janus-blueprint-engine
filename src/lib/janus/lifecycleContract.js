@@ -209,16 +209,20 @@ export const minAlternatives = (mode, novelty) => Math.max(MODE_EXPECTATIONS[mod
 /** Whether the mode's Blueprint pipeline has the self-critique stage (plan §7.4). A historical Run of unknown mode has it. */
 export const hasCritique = (mode) => MODE_EXPECTATIONS[mode]?.adversarial_critique !== false;
 /**
- * NO SECTION PASSED OVER IN SILENCE, FROM THE FIRST FACULTY ON (2026-12-29). In the Master Vision benchmark the depth was
- * already gone at the first domain: a 57-section vision came back as four constraints, and nothing downstream could
- * know what had not been read. Where the operator's material has sections (sourceOutline), each of the four faculties
- * accounts for every one: what this expertise finds there, or why it finds nothing. Four independent readings of the
- * source, taken before any summary of it exists, are also what the objective brief is later compared with.
+ * FOUR INDEPENDENT READINGS OF THE SOURCE (2026-12-29). In the Master Vision benchmark the depth was already gone at the
+ * first domain: a 57-section vision came back as four constraints, and nothing downstream could know what had not been
+ * read. Where the operator's material has sections (sourceOutline), each faculty says what its expertise finds in the
+ * sections it bears on. It is a reading, not an inventory: a section it has nothing to say about is simply not named,
+ * and code computes what no faculty engaged with (blueprintPipeline.sourceCheck). The readings are made before any
+ * summary of the source exists, which is what makes them worth comparing the objective brief with.
  */
 function sourceReadingErrors(domain, output, config) {
-  const read = Object.fromEntries(list(output?.source_reading).map(r => [r?.section, r]));
-  return sourceOutline(config?.queryText).filter(s => !meaningful(read[s.id]?.reading) && !meaningful(read[s.id]?.silent_because))
-    .map(s => `${domain}.source_reading: section ${s.id} ("${s.title}") of the operator's material is not accounted for: say what this expertise finds in it ("reading"), or why it finds nothing ("silent_because")`);
+  const outline = sourceOutline(config?.queryText);
+  if (!outline.length) return [];
+  const known = new Set(outline.map(s => s.id)), read = list(output?.source_reading);
+  if (!read.length) return [`${domain}.source_reading empty: the operator's material has ${outline.length} sections. Say what this expertise finds in the ones it bears on`];
+  return read.flatMap((r, i) => (!known.has(r?.section) ? [`${domain}.source_reading[${i}]: ${JSON.stringify(r?.section ?? null)} is not a section of the operator's material (S1 to S${outline.length})`]
+    : !meaningful(r.reading) ? [`${domain}.source_reading ${r.section}: says nothing. Leave a section out when this expertise finds nothing in it`] : []));
 }
 /**
  * `inputs` maps stage key → the output this artifact was built from, and may carry the run configuration under

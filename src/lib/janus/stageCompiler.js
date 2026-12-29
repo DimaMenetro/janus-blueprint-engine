@@ -8,7 +8,7 @@ import { DOMAINS, DOMAIN_ORDER, PAIRS, PATTERNS, MODE_PROFILES, allSubdomains, r
   patternJsonTemplate, pairLabel, protocolLabel } from "@/lib/janus/protocolRegistry";
 import { intersectionKey, INTERSECTION_KEYS, QUALIFICATION_KEY } from "@/lib/janus/stageModel";
 import { QUALITY_CRITERIA, criterionApplies, MODE_EXPECTATIONS, minAlternatives, hasCritique } from "@/lib/janus/lifecycleContract";
-import { BP, BLUEPRINT_PIPELINE_KEYS, isDeterministicStage } from "@/lib/janus/blueprintPipeline";
+import { BP, BLUEPRINT_PIPELINE_KEYS, isDeterministicStage, sourceOutline, sourceCheck } from "@/lib/janus/blueprintPipeline";
 import { BLUEPRINT_SPECS } from "@/lib/janus/blueprintSpecs";
 import { DATA_PLANE_LAW, PLANES, sealEvidence, renderEvidenceBlock, renderDataBlock, assertBoundaryIntegrity } from "@/lib/janus/evidenceBoundary";
 import { JANUS_SCHEMA } from "@/components/janus/janusSchema";
@@ -40,7 +40,14 @@ const UNCHANGED_SINCE_PHASE5 = "stage-compiler/2026-11-25.3";
 const PHASE9_PIPELINE = "stage-compiler/2026-11-26.5";
 // 2026-11-26.4: the final Blueprint (refinement must preserve the draft's substance; confidence is code-set) and the
 // assembly (its draft leaves with code-set step confidence and records the corrections). No other stage changed.
-export const templateVersionOf = (stageKey) => (stageKey === "refresh" ? UNCHANGED_SINCE_PHASE5 : PHASE9_PIPELINE);
+// 2026-12-29.1 (restoration tranche): the four domains read the operator's material section by section and give the
+// basis of a claim before its confidence; candidates come out of a stated search; a step says what each citation
+// contributes; a substep names the recommendation it carries out; the final Blueprint is made by operations; the
+// evaluation makes its own census of the query and quotes what it judges. The critique reads the draft by address. The
+// brief, the six pairs, the patterns, the selection and the criteria keep their prompts, and with them their identity.
+const RESTORATION = "stage-compiler/2026-12-29.1";
+const CHANGED_IN_RESTORATION = new Set(["corpus", "cogito", "animus", "actus", BP.candidates, BP.skeleton, BP.expansion, BP.assembly, BP.critique, BP.final, QUALIFICATION_KEY]);
+export const templateVersionOf = (stageKey) => (stageKey === "refresh" ? UNCHANGED_SINCE_PHASE5 : CHANGED_IN_RESTORATION.has(stageKey) ? RESTORATION : PHASE9_PIPELINE);
 export const REFRESH_UNAVAILABLE_MESSAGE =
   "Live Refresh is temporarily unavailable pending the external retrieval implementation (provider-neutral retrieval → provenance-bearing source corpus → Claude Opus Refresh analysis). Turn Refresh off to run without live research.";
 
@@ -192,15 +199,20 @@ const subdomainsJson = (domain) => subdomainIds(domain).map((id, i) =>
  * template does not tell a model whether a field is one string or a list, or which words an enumerated field
  * accepts; a wrong guess rejects the whole output. This lists every field's type and allowed values in words.
  */
-function typeLegend(stageKey) {
+const FIELD_TYPES = "FIELD TYPES (checked by code — a wrong type, or a value outside an allowed set, rejects the whole output; a field the output contract does not ask for may be left out):";
+function typeLegend(stageKey, heading = FIELD_TYPES) {
   const lines = [];
+  // A list says what its entries are. The benchmark refinements failed on this: every list that held no objects was
+  // described as text, so step numbers came back as strings and were rejected.
   const describe = (s) => (s.enum ? `exactly one of ${s.enum.map(v => `"${v}"`).join(" | ")} (no other word)`
     : s.type === "string" ? "ONE text value (a single string, never a list and never an object)"
     : s.type === "number" ? "a number"
     : s.type === "boolean" ? "true or false"
-    : s.type === "array" ? (s.items?.type === "object" ? "a list of objects" : "a list of text values (an array of strings, never one string)")
+    : s.type === "array" ? (s.items?.type === "object" ? "a list of objects"
+      : s.items?.type === "number" ? "a list of numbers (for example [1, 3]; never text)" : "a list of text values (an array of strings, never one string)")
     : "an object");
   const walk = (schema, path) => Object.entries(schema.properties || {}).forEach(([key, s]) => {
+    if (s.by_code) return; // written by code into the stored artifact: never asked of a model
     if (key === "subdomains" || key === "alignment_engine" || key === "intersection_matrix") return; // shown in full by the contract / not part of this stage's output
     const at = path ? `${path}.${key}` : key;
     lines.push(`- ${at}: ${describe(s)}${(schema.required || []).includes(key) ? " — required" : ""}`);
@@ -208,22 +220,25 @@ function typeLegend(stageKey) {
     if (s.type === "array" && s.items?.type === "object") walk(s.items, `${at}[]`);
   });
   walk(JANUS_SCHEMA.properties[stageKey], "");
-  return `FIELD TYPES (checked by code — a wrong type, or a value outside an allowed set, rejects the whole output; a field the output contract does not ask for may be left out):\n${lines.join("\n")}`;
+  return `${heading}\n${lines.join("\n")}`;
 }
 const REFERENCE_RULES = {
   cogito: `CLAIM DEPENDENCIES (checked by code): depends_on holds ONLY the ids of OTHER claims in this same claims list (C1, C2, …) that the claim logically rests on, and [] when it rests on none. A document, source, protocol or section is NOT a dependency: name those in sources. A depends_on entry that is not a claim id of this list rejects the output. Every claim id is used once.`,
   actus: `RECOMMENDATION DEPENDENCIES (checked by code): depends_on_claims holds ONLY Cogito claim ids exactly as shown in the prior stage outputs (C1, C2, …). An entry that is not one of those ids rejects the output. Every recommendation id is used once.`,
 };
-const domainContract = (domain, mode) => {
+/** What the operator's sectioned material asks of a faculty: its own reading, made before its conclusions. */
+const SOURCE_READING_RULE = `READ THE SOURCE FIRST (source_reading). The data block "source_outline" numbers the sections of the operator's material (S1, S2, …). Before you conclude anything, go through it section by section from inside this expertise. For every section in which you find something that matters — a mechanism, a limit, a hidden assumption, a risk, an obligation, an opportunity the operator did not name — give one entry with the section id and what you find there. Say what this expertise sees in it, not what the section says. Leave a section out only when this expertise truly finds nothing in it. What you write afterwards must rest on these readings.`;
+const domainContract = (domain, mode, sectioned = false) => {
+  const reading = sectioned ? '"source_reading": [{"section":"S1","reading":"what this expertise finds in that section"}], ' : "";
   const subs = (d) => (isFull(mode) ? `, "subdomains": { ${subdomainsJson(d)} }` : "");
   const rules = [typeLegend(domain), REFERENCE_RULES[domain]].filter(Boolean).join("\n\n");
   const contracts = {
-  corpus: `Output ONLY valid JSON with the "corpus" key: { "corpus": { "constraints": ["hard reality constraints from your expert assessment"], "feasibility_notes": ["practical viability notes"], "mechanisms": [{"name":"a mechanism the objective relies on or is limited by","operation":"what it takes in, what it does, what it yields","relationships":"the quantities and relations that govern it, stated formally where a formal statement exists","limits":"where it stops holding"}], "system_model": "the system as a whole: components, flows, feedback loops and the behaviour that emerges from their interaction", "enabling_dependencies": ["what must exist, be measured or be discovered for the objective to be reachable"]${subs("corpus")} } }`,
-  cogito: `Output ONLY valid JSON with the "cogito" key: { "cogito": { "claims": [{"id":"C1","tag":"Established","text":"your epistemic finding","depends_on":[],"sources":["a document, material or body of evidence this claim draws on, by name"],"why_believed":"justified basis","falsifiable_by":"what would disprove this","verify_later":"what to check","implications":"what follows for the design if this holds"}], "reasoning_map": ["logical chain step 1", "step 2", "..."], "graphrag_connections": ["concept A ↔ concept B: relationship"], "causal_chains": [{"cause":"...","effect":"...","mechanism":"how the cause produces the effect","confidence":"Established"}], "neuro_symbolic_insights": ["insights from bridging symbolic and connectionist reasoning"], "hypotheses": [{"id":"H1","statement":"a conjecture worth pursuing","rationale":"why it may hold","test":"how it would be tested, and what a positive, null or contradictory result would mean","status":"Speculative"}], "formal_models": [{"name":"...","variables":"...","relations":"the relations between them","predicts":"what the model predicts that could be checked"}], "associative_leaps": [{"from":"a concept in this problem","to":"a concept in a distant field","bridge":"the functional relationship they share","payoff":"what the connection makes possible"}], "open_questions": ["what remains unknown and matters"]${subs("cogito")} } }`,
-  animus: `Output ONLY valid JSON with the "animus" key: { "animus": { "boundary_checks": ["what the user should/should not do"], "disallowed_moves": ["explicitly forbidden approaches"], "safety_notes": ["safety considerations"], "consciousness_boundary": "where agency and autonomy limits lie", "attractor_states": ["natural equilibrium points the system tends toward"], "ethical_stance": "your integrated moral assessment", "risk_analysis": {"cognitive_sync_assessment": "how well-aligned are the goals", "self_determination_factors": ["factors affecting autonomy"], "misalignment_risks": ["where intent and outcome may diverge"]}, "intent_model": {"stated_goal":"what was literally asked","true_goal":"what the operator is actually trying to bring about","divergence":"where the two could come apart"}, "moral_reasoning": [{"question":"a moral question this objective raises","rules_view":"what duty and principle say","outcomes_view":"what the consequences say","virtue_view":"what a person of good character would do","verdict":"your integrated judgment"}], "affirmed_pursuits": ["what this objective is right to pursue, and why — conscience affirms as well as forbids"], "stakeholders": [{"who":"...","stake":"...","autonomy_risk":"..."}]${subs("animus")} } }`,
+  corpus: `Output ONLY valid JSON with the "corpus" key: { "corpus": { ${reading}"constraints": ["hard reality constraints from your expert assessment"], "feasibility_notes": ["practical viability notes"], "mechanisms": [{"name":"a mechanism the objective relies on or is limited by","operation":"what it takes in, what it does, what it yields","relationships":"the quantities and relations that govern it, stated formally where a formal statement exists","limits":"where it stops holding"}], "system_model": "the system as a whole: components, flows, feedback loops and the behaviour that emerges from their interaction", "enabling_dependencies": ["what must exist, be measured or be discovered for the objective to be reachable"]${subs("corpus")} } }`,
+  cogito: `Output ONLY valid JSON with the "cogito" key: { "cogito": { ${reading}"claims": [{"id":"C1","text":"your epistemic finding","depends_on":[],"sources":["a document, material or body of evidence this claim draws on, by name"],"why_believed":"justified basis","falsifiable_by":"what would disprove this","verify_later":"what to check","tag":"Established","implications":"what follows for the design if this holds"}], "reasoning_map": ["logical chain step 1", "step 2", "..."], "graphrag_connections": ["concept A ↔ concept B: relationship"], "causal_chains": [{"cause":"...","effect":"...","mechanism":"how the cause produces the effect","confidence":"Established"}], "neuro_symbolic_insights": ["insights from bridging symbolic and connectionist reasoning"], "hypotheses": [{"id":"H1","statement":"a conjecture worth pursuing","rationale":"why it may hold","test":"how it would be tested, and what a positive, null or contradictory result would mean","status":"Speculative"}], "formal_models": [{"name":"...","variables":"...","relations":"the relations between them","predicts":"what the model predicts that could be checked"}], "associative_leaps": [{"from":"a concept in this problem","to":"a concept in a distant field","bridge":"the functional relationship they share","payoff":"what the connection makes possible"}], "open_questions": ["what remains unknown and matters"]${subs("cogito")} } }`,
+  animus: `Output ONLY valid JSON with the "animus" key: { "animus": { ${reading}"boundary_checks": ["what the user should/should not do"], "disallowed_moves": ["explicitly forbidden approaches"], "safety_notes": ["safety considerations"], "consciousness_boundary": "where agency and autonomy limits lie", "attractor_states": ["natural equilibrium points the system tends toward"], "ethical_stance": "your integrated moral assessment", "risk_analysis": {"cognitive_sync_assessment": "how well-aligned are the goals", "self_determination_factors": ["factors affecting autonomy"], "misalignment_risks": ["where intent and outcome may diverge"]}, "intent_model": {"stated_goal":"what was literally asked","true_goal":"what the operator is actually trying to bring about","divergence":"where the two could come apart"}, "moral_reasoning": [{"question":"a moral question this objective raises","rules_view":"what duty and principle say","outcomes_view":"what the consequences say","virtue_view":"what a person of good character would do","verdict":"your integrated judgment"}], "affirmed_pursuits": ["what this objective is right to pursue, and why — conscience affirms as well as forbids"], "stakeholders": [{"who":"...","stake":"...","autonomy_risk":"..."}]${subs("animus")} } }`,
   actus: `CONFIDENCE PROPAGATION LAW (NON-NEGOTIABLE): Every recommendation MUST inherit the LOWEST confidence tag of the Cogito claims it depends on. A recommendation depending on a "Speculative" claim CANNOT be marked "Established".
 
-Output ONLY valid JSON with the "actus" key: { "actus": { "recommendations": [{"id":"R1","text":"actionable recommendation","depends_on_claims":["C1"],"inherited_confidence":"Established","probability":"high","failure_modes":["what could go wrong"],"next_actions":["immediate next step"],"rationale":"why this, and why now","mechanism":"how it produces its effect","expected_effect":"what changes if it is done, and how that would be observed"}], "strategic_plan": {"immediate_horizon":"next 1-4 weeks","long_term_horizon":"3-12 months","key_decision_points":["decisions that must be made"]}, "game_theory_analysis": {"game_board":"who are the players and what are the stakes","nash_equilibrium":"stable outcome if all act rationally","zero_sum_assessment":"is this zero-sum or positive-sum","coalition_dynamics":["potential alliances and conflicts"],"players":[{"player":"...","incentives":"...","likely_moves":"..."}]}, "technical_summary": "lossless compression of the entire analysis into one paragraph", "behavioral_factors": {"irrational_actors":["who might act irrationally and why"],"identity_economics":"how identity shapes economic decisions here","bias_mitigations":["specific debiasing strategies"]}, "integration_contracts": ["API/interface agreements needed"], "iteration_model": {"value_stream":"how value flows through the system","adaptation_triggers":["signals that should trigger strategy change"]}, "strategic_branches": [{"branch":"a way events may unfold","trigger":"what shows it is happening","response":"the prepared move"}], "enabling_work": ["an investigation, derivation or capability that must be delivered for the objective to be reached"]${subs("actus")} } }`,
+Output ONLY valid JSON with the "actus" key: { "actus": { ${reading}"recommendations": [{"id":"R1","text":"actionable recommendation","rationale":"why this, and why now","mechanism":"how it produces its effect","expected_effect":"what changes if it is done, and how that would be observed","failure_modes":["what could go wrong"],"next_actions":["immediate next step"],"depends_on_claims":["C1"],"inherited_confidence":"Established","probability":"high"}], "strategic_plan": {"immediate_horizon":"next 1-4 weeks","long_term_horizon":"3-12 months","key_decision_points":["decisions that must be made"]}, "game_theory_analysis": {"game_board":"who are the players and what are the stakes","nash_equilibrium":"stable outcome if all act rationally","zero_sum_assessment":"is this zero-sum or positive-sum","coalition_dynamics":["potential alliances and conflicts"],"players":[{"player":"...","incentives":"...","likely_moves":"..."}]}, "technical_summary": "lossless compression of the entire analysis into one paragraph", "behavioral_factors": {"irrational_actors":["who might act irrationally and why"],"identity_economics":"how identity shapes economic decisions here","bias_mitigations":["specific debiasing strategies"]}, "integration_contracts": ["API/interface agreements needed"], "iteration_model": {"value_stream":"how value flows through the system","adaptation_triggers":["signals that should trigger strategy change"]}, "strategic_branches": [{"branch":"a way events may unfold","trigger":"what shows it is happening","response":"the prepared move"}], "enabling_work": ["an investigation, derivation or capability that must be delivered for the objective to be reached"]${subs("actus")} } }`,
   };
   const contract = `${contracts[domain]}\n\n${rules}`;
   return isFull(mode) ? contract : `${DENSITY_NOTE[mode] || DENSITY_NOTE.standard}\n\n${contract}`;
@@ -236,7 +251,10 @@ const REFRESH_ROSTER = () => {
 };
 
 // ── Stage specifications ──
-const domainSpec = (domain) => (config, inp) => ({
+const outlineBlock = (outline) => (outline.length ? [{ label: "source_outline", text: outline.map(s => `${s.id} — ${s.title}`).join("\n") }] : []);
+const domainSpec = (domain) => (config, inp) => {
+  const outline = sourceOutline(config.queryText);
+  return {
   parseKey: domain,
   title: `DOMAIN: ${DOMAINS[domain].label.toUpperCase()}`,
   instructions: `${smeIdentity(domain)}
@@ -245,11 +263,13 @@ Analyze the operator's query (data block "query") through your unified expert pe
 
 ${depthClause(config)}
 
-${COGNITIVE_DISCIPLINE}`,
+${COGNITIVE_DISCIPLINE}${outline.length ? `\n\n${SOURCE_READING_RULE}` : ""}`,
   context: domainContext(domain, inp),
+  blocks: outlineBlock(outline),
   untrusted: refreshEvidence(inp.refresh, domain),
-  contract: domainContract(domain, config.executionMode),
-});
+  contract: domainContract(domain, config.executionMode, outline.length > 0),
+  };
+};
 
 const SPECS = {
   refresh: (config, inp, evidence) => {
@@ -323,12 +343,22 @@ IMPORTANT: Do NOT include an intersection_matrix field — the pre-computed pair
 Object.entries(BLUEPRINT_SPECS).forEach(([key, spec]) => {
   SPECS[key] = (config, inp) => ({ parseKey: key, ...spec(config, inp, {
     ledger: domainContext("blueprint", inp), typeLegend,
+    // The objective brief compared, by code, with what the four faculties found in the same source.
+    sourceCheck: sourceCheck(config.queryText, inp[BP.brief], Object.fromEntries(DOMAIN_ORDER.map(d => [d, inp[d]]))),
     minAlternatives: minAlternatives(config.executionMode, config.noveltyDial),
     untrusted: refreshEvidence(inp.refresh, "blueprint"),
   }) });
 });
 
-// Independent evaluation: a separate call that never sees the generator's instructions or its self-assessment.
+/** The Blueprint as it is judged: its own words, and what its refinement changed — without the replayable operations. */
+const judged = (bp) => {
+  if (!bp?.refinement?.operations) return bp;
+  const { operations: _operations, ...refinement } = bp.refinement;
+  return { ...bp, refinement };
+};
+// Independent evaluation: a separate call that never sees the generator's instructions or its self-assessment — nor,
+// since 2026-12-29, its list of requirements: the evaluator makes its own census of the query. The brief stays an input
+// of the evaluation because the code-judged criteria that settle beside it are computed from it.
 SPECS[QUALIFICATION_KEY] = (config, inp) => {
   const critique = QUALITY_CRITERIA.filter(c => c.method === "critique" && criterionApplies(c));
   const expect = MODE_EXPECTATIONS[config.executionMode] || {};
@@ -339,20 +369,27 @@ SPECS[QUALIFICATION_KEY] = (config, inp) => {
     instructions: `You are the Janus Quality Evaluator. You did NOT write the Blueprint in the data block and you owe it nothing.
 Your task is to decide whether it deserves release, by trying to find where it fails. A Blueprint that is merely well-formed, generic, safe or plausible FAILS. Do not reward length, confident wording or scientific-sounding language: a term is worth only the mechanism behind it.
 
-READ THE OPERATOR'S QUERY FIRST (data block "query"). It is what was submitted; the Blueprint is what came back. Judge the difference between the two and record it:
+1. TAKE YOUR OWN CENSUS (census), from the data block "query" and nothing else, before you look at the Blueprint. List every obligation the operator's material places on whoever answers it: what must exist, what it must do, what must hold, what must be proven, what must never happen. A long specification yields a long census. For each one:
+- quote: the operator's own words it rests on, copied exactly (code looks them up in the query);
+- obligation: what is asked for, in your words;
+- carried: whether the Blueprint realises it — "yes", "partly", "deferred" (it names a real reason and what reopens it) or "no". Answer this only after the census is complete, and look for where the thing is BUILT, not for where it is mentioned;
+- where: the numbers of the steps that build it, [] when none does.
+The Blueprint names requirements by ids (Q…). They belong to its generator's own list, which is deliberately not shown to you: a judge who starts from the generator's reading of the task finds only what the generator already saw.
+2. STATE YOUR FIRST READING (first_reading) before you turn to any criterion: what this Blueprint actually is, what someone would have after building it, what is genuinely strong in it and what is hollow, and whether you would stake your own name on it. Judge the criteria from this reading; do not assemble it from them.
+3. JUDGE THE DIFFERENCE between what was submitted and what came back, and record it:
 - intellectual_surplus: what the Blueprint contributes that is NOT already in the operator's query — a mechanism, a resolved tension, a structure, a risk, a sequence. A sophisticated restatement of the input is not novelty and not insight: if the operator already wrote it, it is not surplus. An empty list is a valid answer.
 - input_restatement: the parts of the Blueprint that only restate the operator's own material.
-- objective_preservation: does the Blueprint pursue the operator's objective at its full ambition ("yes"), a reduced or renamed version of it ("partly"), or a different objective ("no")? lost lists every requirement, interface, mode, gate or control of the query that the Blueprint neither builds nor defers with a real reason.${brief ? " The requirement list in operator_objective is there to check against; the query itself is the authority." : ""}
-- substantive_errors: errors of substance — a named construct with no operational mechanism, interdisciplinary or scientific vocabulary with nothing behind it, a scientific or mathematical error, a claim or confidence label stronger than its support, validation logic that can only come out one way or that treats the absence of an effect as proof, acceptance conditions that contradict each other or the plan, an internal contradiction, an alternative that was never a serious rival, a simplification of the operator's problem that was not justified, a step a builder could not execute without inventing the design, and — in blueprint.refinement.changes — any declared change that left the Blueprint saying less than before. Mark each "blocking" when the Blueprint cannot be trusted until it is repaired, otherwise "minor".
+- objective_preservation: does the Blueprint pursue the operator's objective at its full ambition ("yes"), a reduced or renamed version of it ("partly"), or a different objective ("no")? lost lists every requirement, interface, mode, gate or control of the query that the Blueprint neither builds nor defers with a real reason. It agrees with your census.
+- substantive_errors: errors of substance — a named construct with no operational mechanism, interdisciplinary or scientific vocabulary with nothing behind it, a scientific or mathematical error, a claim or confidence label stronger than its support, validation logic that can only come out one way or that treats the absence of an effect as proof, acceptance conditions that contradict each other or the plan, an internal contradiction, an alternative that was never a serious rival, a simplification of the operator's problem that was not justified, a step a builder could not execute without inventing the design, a step whose "dependence" on a finding is a phrase and not a real reliance, and — in blueprint.refinement.changes, where "before" shows what each change replaced — any change that left the Blueprint saying less than before or that answers its finding in words only. Mark each "blocking" when the Blueprint cannot be trusted until it is repaired, otherwise "minor".
 JUDGE THE THINKING, NOT ITS FAMILIARITY. An unconventional mechanism is not an error because it is new: ask whether its mechanism is stated, whether its status is labelled honestly and whether it would work if its premises hold. Reward a genuinely ingenious solution; fail a conventional one that merely sounds safe. Length, structure, citations and confident description are not evidence of either.
 
-Then judge each criterion below separately, against the Blueprint, the operator's query and the upstream material it was built from. For each one answer exactly "pass" or "fail" and state the specific evidence. There is no "not applicable" and no partial credit: when in doubt, fail. Your answers must agree with what you recorded above (code enforces it): non_obviousness cannot pass with nothing in intellectual_surplus, feasibility_without_domestication cannot pass unless the objective is preserved, and adversarial_robustness cannot pass over a blocking error.
+4. JUDGE EACH CRITERION below separately, against the Blueprint, the operator's query and the upstream material it was built from. Evidence first, answer last: quote the exact words (from the Blueprint or the query) that decide it (code looks them up), say in reason what they show, and only then answer exactly "pass" or "fail". Presence is not quality: that something is mentioned, complete or well arranged passes nothing. There is no "not applicable" and no partial credit: when in doubt, fail. Your answers must agree with what you recorded above (code enforces it): non_obviousness cannot pass with nothing in intellectual_surplus, feasibility_without_domestication cannot pass unless the objective is preserved and every obligation of your census is carried or deferred with a reason, and adversarial_robustness cannot pass over a blocking error.
 Mode: ${config.executionMode || "unspecified"} — expected at least ${expect.min_alternatives ?? 0} serious alternative(s) and ${expect.min_non_obvious_insights ?? 1} non-obvious insight(s).
 
 CRITERIA:
 ${critique.map((c, i) => `${i + 1}. ${c.id} — ${c.standard}`).join("\n")}`,
     context: JSON.stringify({
-      blueprint: inp.blueprint, ...(brief ? { operator_objective: brief } : {}),
+      blueprint: judged(inp.blueprint),
       ...(inp[BP.candidates] ? { candidates_considered: inp[BP.candidates] } : {}),
       ...(inp[BP.selection] ? { comparison_and_decision: inp[BP.selection] } : {}),
       ...(inp[BP.critique] ? { self_critique_before_refinement: inp[BP.critique] } : {}),
@@ -360,7 +397,7 @@ ${critique.map((c, i) => `${i + 1}. ${c.id} — ${c.standard}`).join("\n")}`,
       animus: inp.animus && { boundary_checks: inp.animus.boundary_checks, disallowed_moves: inp.animus.disallowed_moves, ethical_stance: inp.animus.ethical_stance },
       actus_recommendations: inp.actus?.recommendations, intersections: matrix, synthesis: inp.synthesis,
     }, null, 1),
-    contract: `Output ONLY valid JSON: { "${QUALIFICATION_KEY}": { "intellectual_surplus": ["..."], "input_restatement": ["..."], "objective_preservation": {"preserved":"yes or partly or no","lost":["..."]}, "substantive_errors": [{"error":"...","severity":"blocking or minor"}], "verdicts": { ${critique.map(c => `"${c.id}": {"verdict":"pass or fail","reason":"specific evidence"}`).join(", ")} }, "strongest_objection": "the best argument against releasing this Blueprint" } }`,
+    contract: `Output ONLY valid JSON: { "${QUALIFICATION_KEY}": { "census": [{"quote":"the operator's exact words","obligation":"...","carried":"yes or partly or deferred or no","where":[1]}], "first_reading": "...", "intellectual_surplus": ["..."], "input_restatement": ["..."], "objective_preservation": {"lost":["..."],"preserved":"yes or partly or no"}, "substantive_errors": [{"error":"...","severity":"blocking or minor"}], "strongest_objection": "the best argument against releasing this Blueprint", "verdicts": { ${critique.map(c => `"${c.id}": {"quote":"exact words that decide it","reason":"what they show","verdict":"pass or fail"}`).join(", ")} } } }`,
   };
 };
 
@@ -401,12 +438,27 @@ ${COGNITIVE_DISCIPLINE}`,
  */
 const REJECTED = { schema_failure: "it was rejected by code validation", parse_failure: "it could not be read as the single JSON object the output contract requires" };
 export function withCorrection(prompt, previous, attemptNumber) {
+  if (previous?.partial?.kept.length) return withKeptOperations(prompt, previous, attemptNumber);
   if (!previous || !REJECTED[previous.outcome]) return prompt;
   const rejections = previous.validation?.errors?.length ? previous.validation.errors : [String(previous.message || "").replace(/^Output failed mandatory validation — /, "")];
   return [
     prompt,
     `RETRY NOTICE — attempt ${attemptNumber} of this same stage. Your previous output for this stage was not accepted: ${REJECTED[previous.outcome]}. The stage, its inputs and its output contract above are unchanged. Produce the COMPLETE output again, at full depth, and correct exactly the rejections listed in the data block below (each is a field path and what was wrong with it). Do not shorten, simplify or drop content to avoid them, and change nothing else for their sake.`,
     renderDataBlock(PLANES.derived, "previous_attempt_rejections", rejections.map(r => `- ${r}`).join("\n")),
+  ].join("\n\n");
+}
+/**
+ * The retry of a stage that works by operations (blueprintRefinement): what code could apply is kept, so the retry asks
+ * only for what is missing. It is told what was kept whatever ended the attempt before it — a call that failed in
+ * between does not undo accepted work — because an operation sent twice would be refused or, worse, added twice.
+ */
+function withKeptOperations(prompt, previous, attemptNumber) {
+  const missing = previous.partial.errors;
+  return [
+    prompt,
+    `RETRY NOTICE — attempt ${attemptNumber} of this same stage. Code applied ${previous.partial.kept.length} of your operations and KEEPS them: they are listed in the data block "operations_kept". Do not send them again. Every address now means the Blueprint as it stands after them.${missing.length ? ' Send ONLY the operations (and entries of "declined") that are still needed, to correct exactly what the data block "previous_attempt_rejections" lists.' : ""} Same output contract: "operations" holds the new ones only.`,
+    renderDataBlock(PLANES.derived, "operations_kept", previous.partial.changes.map(c => `- ${c.path}: ${c.what}${c.finding ? ` (answers ${c.finding})` : ""}`).join("\n")),
+    ...(missing.length ? [renderDataBlock(PLANES.derived, "previous_attempt_rejections", missing.map(r => `- ${r}`).join("\n"))] : []),
   ].join("\n\n");
 }
 
