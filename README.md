@@ -1,3 +1,5 @@
+> **For Kytheion (the AI builder):** before any work in a new session, read `src/docs/JANUS_KYTHEION_SESSION_HANDOFF_2026-12-29.md` in full and follow its recovery sequence.
+
 **Welcome to your Base44 project** 
 
 **About**

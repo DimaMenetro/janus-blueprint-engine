@@ -12,6 +12,7 @@ Established 2026-12-27 at DIMA's instruction (entry L-004).
 5. Never change an entry's text. Corrections go under it, dated.
 6. A long directive may also get its own verbatim file under `src/docs`. Its entry links that file and is still written first.
 7. A message that re-pastes a text already saved verbatim keeps DIMA's own words verbatim and names the saved copy in place of the re-paste. The entry says how the paste was compared with the saved copy and lists any difference found (added 2026-12-27, L-005).
+8. A new chat session begins with `JANUS_KYTHEION_SESSION_HANDOFF_2026-12-29.md` (or the successor the continuity state names) and continues this ledger's numbering: the first message after 2026-12-29 is L-010. A new session cannot search the old chat (added 2026-12-29, L-008, L-009).
 
 ## How to recover
 - This file is on main: `src/docs/JANUS_OPERATOR_PROMPT_LEDGER.md`.
@@ -30,6 +31,8 @@ Established 2026-12-27 at DIMA's instruction (entry L-004).
 | L-005 | 2026-12-27 08:36 | The Ideal Form directive (P-3) pasted again; "look for the other one"; the consolidated directive announced but not included | below (DIMA's own words; the re-paste by reference to P-3) | `6b312c45010e0154c4442815` |
 | L-006 | 2026-12-27 09:15 | The same message again | as L-005 | `6b312c45010e0154c4442816` |
 | L-007 | 2026-12-27 09:22 | The requests keep ending in errors: what is going on? | below | `6b312db07e7ed0df8d60f5ce` |
+| L-008 | 2026-12-29 13:30 | Create a continuity document a new session must read first; DIMA starts a new session | below | `6b340acdbd26a856638a0188` |
+| L-009 | 2026-12-29 (13:31, approx.) | OPERATOR DIRECTIVE — continuity recovery and session handoff | below | `6b340baee03e96a98f315719` |
 
 ## Operator prompts before this ledger (inventory, 2026-12-27)
 The sources DIMA's 2026-12-26 directive names as governing, and where their exact words live.
@@ -203,3 +206,51 @@ For some reason, the requests keep ending in errors. What's going on on your end
 <!-- VERBATIM L-007 END -->
 
 **Turn outcome:** Recorded L-007 and its record (the L-006 check passed). Filled in the outcomes of L-005 and L-006, the index, and the P-1 and P-2 rows. Added rule 7 (re-pastes). Kept the turn small on purpose. Answered DIMA: the error itself is not visible from here. Both failed turns stopped after a batch of tool results, before a reply. Likely cause, not confirmed: size (the ~90,000-character re-paste, now in the conversation twice, on a long history; the 2026-11-26 cut-off also came in the turn that received P-3). Told him nothing was lost, that he does not need to paste P-3 or P-2 again (P-2 is in the conversation record), and to attach long texts as files. Line-by-line completion audit of P-1 to P-3 deferred to the next turns. No app behavior changed.
+
+### L-008 — 2026-12-29 13:30 Central
+Recorded at receipt, as the first write of the turn.
+
+<!-- VERBATIM L-008 BEGIN -->
+~~~text
+I need for you to create for yourself and make it mandatorily read in a new session, a continuity document so that we carry over complete continuity of your work from this conversation into the next one for you to hydrate on at the start of the next session. Because I'm going to start a new session, because maybe that's probably a part of the problem. So do that and let me know when you're done. Thanks for all the work you've done here.
+~~~
+<!-- VERBATIM L-008 END -->
+
+**Turn outcome:** (to be filled in as the last action of the 13:30 turn)
+
+### L-009 — 2026-12-29, during the 13:30 turn (Central)
+Added by DIMA while the 13:30 turn was working, after its first tool calls had returned. The exact minute is not shown; 13:31 is used for ordering only. Recorded at receipt, as the first write after it arrived. Line breaks as displayed.
+
+<!-- VERBATIM L-009 BEGIN -->
+~~~text
+OPERATOR DIRECTIVE — JANUS-KYTHEION CONTINUITY RECOVERY AND SESSION HANDOFF
+
+Before terminating this session, create a complete, durable, source-grounded continuity checkpoint for seamless continuation in a new session.
+
+This is not an instruction to restart Janus's implementation, rerun paid experiments, or begin another architectural investigation.
+
+Recover and reconcile the actual intellectual and implementation state of Janus-Kytheion from the existing JANUS_KYTHEION_SME_STATE.md, JANUS_CONTINUITY_STATE.md, Final Form implementation plan, November 26 operator directives and hybrid model-allocation amendment, November 27 continuity checkpoint, subsequent adjudications, actual repository state, active Base44 branches, and live execution evidence.
+
+Preserve the consequential intellectual substance, not merely declarations of prior internalization. Include:
+
+• The governing CP-002-O-D-JNP v2.0 Ideal Form, operative amendments, Janus SME state, substantive Refresh acquisitions, domain relationships, and exact reconstitution requirements.
+• The original purpose of Janus, the reasons for abandoning the timeout-driven implementation, the restored operational invariants, and the intended architectural destination.
+• The exact current repository HEAD, branch states, completed implementation, actual verified behavior, outstanding deficiencies, and where the implementation and governing plan disagree.
+• The original three November directives, latest adjudications, unfinished obligations, and their precise authoritative locations. Do not present truncated material as complete.
+• Historical implementation donors, benchmark evidence, causal investigations, resolved decisions, unresolved questions, and the rationale materially governing the next work.
+• The prepared M1 measurement, exact invocation scope, workload fingerprint, existing authorization boundary, and actual current status. Do not execute it without explicit authorization.
+• The precise continuation boundary and the most coherent next implementation responsibilities, including unaffected work that can proceed irrespective of M1.
+
+Preserve this through the existing project continuity documents and a referenced standalone handoff document. Keep your Janus SME continuity distinct from application state. Use native project storage or files that the new session can actually access; do not rely on temporary workspace paths, expiring links, or the original conversation.
+
+Verify the completed checkpoint by reading it back, checking its referenced files and reconciling it against the actual current code and live records. State explicitly anything unavailable or unverified. Include enough source references to permit faithful reconstruction without repeating completed investigations.
+
+Be holistic, be proactive, be thoughtful, be methodical, and be thorough. Do not take shortcuts. Do not take the path of least resistance. Put in the work to get the work done. These are operational directives, not stylistic or semantically interchangeable suggestions.
+
+Preserve the complete architectural purpose and Janus intellectual state. Do not begin a new implementation tranche or make a paid call during this handoff.
+
+Report only when the checkpoint is durable, verified, and ready for the new session, identifying its exact location.
+~~~
+<!-- VERBATIM L-009 END -->
+
+**Turn outcome (L-009):** (to be filled in as the last action of the 13:30 turn)
