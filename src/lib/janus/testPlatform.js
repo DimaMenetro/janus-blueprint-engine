@@ -43,7 +43,7 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 // The double applies them as the store does, so a field the engine relies on and the schema does not declare is
 // lost here exactly as it would be in production, and the engine reads back exactly what production returns.
 const ENTITY_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../base44/entities");
-const SCHEMAS = Object.fromEntries(["Run", "RunStage", "RunAttempt"].map(n => [n, JSON.parse(fs.readFileSync(path.join(ENTITY_DIR, `${n}.jsonc`), "utf8"))]));
+const SCHEMAS = Object.fromEntries(["Run", "RunStage", "RunAttempt", "RunDocument"].map(n => [n, JSON.parse(fs.readFileSync(path.join(ENTITY_DIR, `${n}.jsonc`), "utf8"))]));
 /** What the store holds for a declared property that was not written. */
 const unwritten = (schema) => (schema.default !== undefined ? clone(schema.default) : schema.type === "array" ? [] : null);
 /** A written value as a schema-applying write stores it. */
@@ -194,7 +194,7 @@ const INVALID = {
 const OPERATOR = { id: "user-operator", role: "admin" };
 const FAIL_MESSAGE = "provider returned 500";
 
-const db = { Run: [], RunStage: [], RunAttempt: [] };
+const db = { Run: [], RunStage: [], RunAttempt: [], RunDocument: [] };
 const llm = { failOn: null, invalidOn: null, failTimes: {}, invalidTimes: {}, failMessage: FAIL_MESSAGE, transport: {}, pending: [],
   override: {}, sequence: {}, verdicts: {}, findings: {}, calls: [], prompts: [], stages: [], gate: null, effective: {}, finish: {}, raw: {}, models: [] };
 /**
@@ -239,7 +239,7 @@ const entity = (name) => {
     },
   };
 };
-const entities = { Run: entity("Run"), RunStage: entity("RunStage"), RunAttempt: entity("RunAttempt") };
+const entities = { Run: entity("Run"), RunStage: entity("RunStage"), RunAttempt: entity("RunAttempt"), RunDocument: entity("RunDocument") };
 const took = async (write) => (await write).updated === 1;
 
 // Stand-in for the invokeJanusStage backend function (same contract as base44/functions/invokeJanusStage).
@@ -361,7 +361,7 @@ export const platform = {
     auth: { me: async () => { if (!session.user) throw httpError(401, { error: "Unauthorized" }); return clone(session.user); } },
   },
   reset() {
-    db.Run.length = 0; db.RunStage.length = 0; db.RunAttempt.length = 0;
+    db.Run.length = 0; db.RunStage.length = 0; db.RunAttempt.length = 0; db.RunDocument.length = 0;
     session.user = { ...OPERATOR };
     Object.assign(sources, { standing: "confirmed", of: {}, fail: 0 }); sources.asked.length = 0;
     llm.failOn = null; llm.invalidOn = null; llm.failTimes = {}; llm.invalidTimes = {}; llm.failMessage = FAIL_MESSAGE; llm.transport = {}; llm.pending.length = 0;

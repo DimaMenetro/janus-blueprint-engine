@@ -8,6 +8,7 @@ import { base44 } from "@/api/base44Client";
 import { PROTOCOL, MODEL_POLICY, modelPolicySnapshot, stageModel } from "@/lib/janus/protocolRegistry";
 import { ENGINE_VERSION, ORCHESTRATOR, STORAGE_MODEL, fingerprintInputs } from "@/lib/janus/stageModel";
 import { composeRunView } from "@/lib/janus/runView";
+import { joinDocuments, splitText } from "@/lib/janus/material";
 
 const LIMIT = 1000;
 const took = (write) => write?.updated === 1;
@@ -16,11 +17,35 @@ const took = (write) => write?.updated === 1;
 export async function loadRunView(runId) {
   const [run] = await base44.entities.Run.filter({ id: runId });
   if (!run) return null;
-  const [stages, attempts] = await Promise.all([
+  const attached = run.documents?.length > 0;
+  const [stages, attempts, parts] = await Promise.all([
     base44.entities.RunStage.filter({ run_id: runId }, "created_date", LIMIT),
     base44.entities.RunAttempt.filter({ run_id: runId }, "created_date", LIMIT),
+    attached ? documentParts(runId) : [],
   ]);
-  return composeRunView(run, stages, attempts);
+  return composeRunView(attached ? { ...run, documents: joinDocuments(run.documents, parts) } : run, stages, attempts);
+}
+
+// ── Attached documents ─────────────────────────────────────────────
+// Written once, before the run's first stage, and never changed: so a session reads a run's documents once.
+const readParts = new Map();
+async function documentParts(runId) {
+  if (!readParts.has(runId)) {
+    const parts = await base44.entities.RunDocument.filter({ run_id: runId }, "created_date", LIMIT);
+    readParts.clear(); // the texts are large: only the run being looked at is kept
+    readParts.set(runId, parts);
+  }
+  return readParts.get(runId);
+}
+/** What the Run lists of its documents: everything but the text. */
+export const documentList = (documents = []) => documents.map((d, i) => ({ id: `D${i + 1}`, name: d.name, media_type: d.media_type, bytes: d.bytes, sha256: d.sha256,
+  chars: d.text.length, parts: splitText(d.text).length, method: d.method, ...(d.pages ? { pages: d.pages } : {}), notes: d.notes || [] }));
+/** Store the texts of a run that was just created. The run already lists them, so a text that did not arrive is noticed (material.documentGap). */
+export async function storeDocuments(runId, documents = []) {
+  for (const [i, d] of documents.entries()) {
+    const parts = splitText(d.text);
+    for (const [j, text] of parts.entries()) await base44.entities.RunDocument.create({ run_id: runId, document_id: `D${i + 1}`, part: j + 1, parts: parts.length, text });
+  }
 }
 
 export const createRun = (data) => base44.entities.Run.create(data);

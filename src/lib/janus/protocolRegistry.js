@@ -305,6 +305,10 @@ export const MODE_PROFILES = {
  *             model may research for Refresh.
  */
 export const MODELS = {
+  // Read from the Gateway's catalog 2026-12-29, at no cost. They are the strongest supported of their tiers.
+  claude_opus_5_6: { label: "Claude Opus 5.6", family: "claude", signature: "opus", standing: "listed, not yet called" },
+  claude_sonnet_5_6: { label: "Claude Sonnet 5.6", family: "claude", signature: "sonnet", standing: "listed, not yet called" },
+  gpt_6_3_astra: { label: "GPT-6.3 Astra", family: "gpt", signature: "astra", standing: "listed, not yet called" },
   claude_opus_5_5: { label: "Claude Opus 5.5", family: "claude", signature: "opus", standing: "listed and called", searches: true },
   "claude-sonnet-5": { label: "Claude Sonnet 5", family: "claude", signature: "sonnet", standing: "listed and called" },
   claude_opus_4_8: { label: "Claude Opus 4.8 (historical comparison)", family: "claude", signature: "opus", standing: "called, not listed" },
@@ -366,12 +370,18 @@ export const roleOf = (stageKey) => (String(stageKey).startsWith("intersection:"
 export const REASONING_EFFORTS = ["high", "medium", "low"];
 export const DEFAULT_EFFORT = "high";
 const everyRole = (model) => Object.fromEntries(Object.keys(COGNITIVE_ROLES).map(r => [r, model]));
+/**
+ * The two tiers of the default allocation, each in the strongest version the Gateway lists (DIMA's amendment: "Use the
+ * strongest appropriate, genuinely supported versions of Sonnet and Opus available within the authorized runtime
+ * environment"). A run keeps the versions it started with; earlier versions stay selectable.
+ */
+const SUBSTRATE = "claude_sonnet_5_6", REASONER = "claude_opus_5_6";
 export const ALLOCATION_PROFILES = {
   hybrid: { label: "Hybrid", description: "Sonnet as the substrate, Opus where reasoning is the product.",
-    models: { ...everyRole("claude-sonnet-5"), comprehension: "claude_opus_5_5", intersection: "claude_opus_5_5", nexus: "claude_opus_5_5",
-      generation: "claude_opus_5_5", judgment: "claude_opus_5_5", critique: "claude_opus_5_5", refinement: "claude_opus_5_5", qualification: "claude_opus_5_5" } },
-  opus: { label: "All Opus", description: "Every role on Opus. The most credits.", models: everyRole("claude_opus_5_5") },
-  sonnet: { label: "All Sonnet", description: "Every role on Sonnet. The fewest credits.", models: everyRole("claude-sonnet-5") },
+    models: { ...everyRole(SUBSTRATE), comprehension: REASONER, intersection: REASONER, nexus: REASONER,
+      generation: REASONER, judgment: REASONER, critique: REASONER, refinement: REASONER, qualification: REASONER } },
+  opus: { label: "All Opus", description: "Every role on Opus. The most credits.", models: everyRole(REASONER) },
+  sonnet: { label: "All Sonnet", description: "Every role on Sonnet. The fewest credits.", models: everyRole(SUBSTRATE) },
 };
 export const DEFAULT_PROFILE = "hybrid";
 

@@ -12,7 +12,8 @@
  *   - the exact sub-artifacts it builds on (candidates, decision, skeleton, …) as structured records.
  * What a stage reads is decided by what it declares (stageCompiler.stageInputs), by meaning. Ids carry the thread.
  */
-import { BP, sourceOutline } from "@/lib/janus/blueprintPipeline";
+import { BP } from "@/lib/janus/blueprintPipeline";
+import { outlineOf } from "@/lib/janus/material";
 import { renderAddressed } from "@/lib/janus/blueprintEdits";
 
 export const DOCTRINE = `STANDING DOCTRINE (binds every Blueprint stage):
@@ -80,8 +81,8 @@ export const BLUEPRINT_SPECS = {
 - implied_necessities: what must be true or must exist for the stated requirements to work, although the operator did not write it down (a dependency, an enabling capability, a missing interface). These are requirements too: give each its own Q entry and name it here.
 - relationships: the dependencies and couplings between requirements that a builder must respect (what gates what, what must stay separate, what must agree).
 - ambition_guard: the narrower reformulations of this objective that would be easier to deliver and would NOT satisfy the operator. Name at least one. Later stages are forbidden from sliding into them.
-${sourceOutline(config.queryText).length ? `- coverage (checked by code): the data block "source_outline" lists the sections of the operator's material, S1, S2, … Account for EVERY one: disposition "requirements" with the requirement ids drawn from that section, or "context" with a note saying why it holds no obligation (a title, a status line, a reference list). A section that holds obligations and is marked context is the failure this exists to prevent.` : ""}`,
-    blocks: sourceOutline(config.queryText).length ? [{ label: "source_outline", text: sourceOutline(config.queryText).map(s => `${s.id} — ${s.title}`).join("\n") }] : [],
+${outlineOf(config).length ? `- coverage (checked by code): the data block "source_outline" lists the sections of the operator's material, S1, S2, … Account for EVERY one: disposition "requirements" with the requirement ids drawn from that section, or "context" with a note saying why it holds no obligation (a title, a status line, a reference list). A section that holds obligations and is marked context is the failure this exists to prevent.` : ""}`,
+    blocks: outlineOf(config).length ? [{ label: "source_outline", text: outlineOf(config).map(s => `${s.id} — ${s.title}`).join("\n") }] : [],
     contract: `Output ONLY valid JSON: { "${BP.brief}": { "objective": "...", "pathway": "...", "end_state": "...", "requirements": [{"id":"Q1","text":"...","kind":"capability","priority":"must","basis":"..."}], "implied_necessities": ["..."], "relationships": ["..."], "coverage": [{"section":"S1","disposition":"requirements","requirements":["Q1"],"note":"..."}], "ambition_guard": ["..."] } }
 
 ${h.typeLegend(BP.brief)}`,

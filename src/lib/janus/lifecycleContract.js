@@ -6,7 +6,8 @@
  */
 import { MODE_PROFILES, PAIRS, PATTERNS, CONFIDENCE_TAXONOMY, CONFIDENCE_NORMALIZATION,
   lowestConfidence, subdomainIds, DOMAIN_ORDER } from "@/lib/janus/protocolRegistry";
-import { pipelineIntegrity, refinementErrors, sourceOutline } from "@/lib/janus/blueprintPipeline";
+import { pipelineIntegrity, refinementErrors } from "@/lib/janus/blueprintPipeline";
+import { outlineOf } from "@/lib/janus/material";
 import { refreshIntegrity } from "@/lib/janus/refreshPipeline";
 
 // ── 1. LIFECYCLE (persisted run status) ────────────────────────────
@@ -218,7 +219,7 @@ export const hasCritique = (mode) => MODE_EXPECTATIONS[mode]?.adversarial_critiq
  * summary of the source exists, which is what makes them worth comparing the objective brief with.
  */
 function sourceReadingErrors(domain, output, config) {
-  const outline = sourceOutline(config?.queryText);
+  const outline = outlineOf(config);
   if (!outline.length) return [];
   const known = new Set(outline.map(s => s.id)), read = list(output?.source_reading);
   if (!read.length) return [`${domain}.source_reading empty: the operator's material has ${outline.length} sections. Say what this expertise finds in the ones it bears on`];

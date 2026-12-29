@@ -22,6 +22,7 @@
  */
 import { OPERATIONS_METHOD, applyOperations } from "@/lib/janus/blueprintEdits";
 import { RF } from "@/lib/janus/refreshPipeline";
+import { sourceOutline, outlineOf } from "@/lib/janus/material";
 
 export const BP = {
   brief: "blueprint:brief", candidates: "blueprint:candidates", selection: "blueprint:selection", skeleton: "blueprint:skeleton",
@@ -49,14 +50,8 @@ export const BLUEPRINT_STAGE_LABELS = {
  * brief must account for each one: requirements drawn from it, or context with the reason. Understanding stays the
  * model's; code only makes silence about a section impossible. Fewer than three headings is not a sectioned document.
  */
-export function sourceOutline(queryText = "") {
-  const raw = String(queryText);
-  const lines = (raw.includes("\n") ? raw.split("\n") : raw.split("\\n")).map(l => l.trim()).filter(Boolean);
-  const heading = (l) => l.length <= 110 && (/^#{1,6}\s+\S/.test(l) || /^\*\*[^*]+\*\*\s*:?$/.test(l)
-    || (/^(\d+(\.\d+)*\s*[·.)]?|PART\s+[IVX\d]+|Appendix\s+\w+\s*[·.:]?|Section\s+[\dIVX]+[.:]?)(\s+\S|$)/i.test(l) && l.split(/\s+/).length <= 9 && !/[.;,?!]$/.test(l)));
-  const titles = [...new Set(lines.filter(heading).map(l => l.replace(/^#{1,6}\s+/, "").replace(/\*\*/g, "").replace(/:$/, "").trim()))];
-  return titles.length >= 3 ? titles.map((title, i) => ({ id: `S${i + 1}`, title })) : [];
-}
+// The reading itself is in material.js, which also reads the documents attached to the query.
+export { sourceOutline };
 
 /**
  * THE BRIEF AGAINST THE OTHER READINGS (code, 2026-12-29). The objective brief is one reading of the operator's material;
@@ -64,10 +59,10 @@ export function sourceOutline(queryText = "") {
  * artifacts alone and shown to every stage that builds on the brief, so that it is restored before it propagates:
  *   set_aside   sections the brief marked as context in which a faculty nevertheless found something, with what it found;
  *   unread      sections the brief drew no requirement from and no faculty engaged with.
- * Null when the material has no sections or no reading of it was recorded.
+ * Null when the material has no sections or no reading of it was recorded. `material`: the run configuration, or a text.
  */
-export function sourceCheck(queryText, brief, domains = {}) {
-  const outline = sourceOutline(queryText), readings = Object.entries(domains).flatMap(([by, a]) => arr(a?.source_reading).filter(r => said(r?.reading)).map(r => ({ by, ...r })));
+export function sourceCheck(material, brief, domains = {}) {
+  const outline = typeof material === "string" ? sourceOutline(material) : outlineOf(material), readings = Object.entries(domains).flatMap(([by, a]) => arr(a?.source_reading).filter(r => said(r?.reading)).map(r => ({ by, ...r })));
   if (!outline.length || !brief || !readings.length) return null;
   const drawn = new Set(arr(brief.coverage).filter(c => c?.disposition === "requirements").map(c => c.section));
   const open = outline.filter(s => !drawn.has(s.id)).map(s => ({ section: s.id, title: s.title, found: readings.filter(r => r.section === s.id).map(r => `${r.by}: ${r.reading}`) }));
@@ -265,7 +260,7 @@ const RULES = {
     // Every section of the operator's material is accounted for (sourceOutline), so none is passed over in silence.
     const ids = new Set(arr(a?.requirements).map(r => r?.id));
     const covered = Object.fromEntries(arr(a?.coverage).map(c => [c?.section, c]));
-    sourceOutline(ctx.config?.queryText).forEach(s => {
+    outlineOf(ctx.config).forEach(s => {
       const c = covered[s.id];
       if (!c) e.push(`coverage: section ${s.id} ("${s.title}") of the operator's material is not accounted for — give the requirements drawn from it, or mark it context and say why`);
       else if (c.disposition === "requirements" && !arr(c.requirements).some(id => ids.has(id))) e.push(`coverage ${s.id}: marked requirements, but names no requirement id of this brief`);

@@ -29,7 +29,8 @@ import { QUALITY_CRITERIA, criterionApplies, retryDecision, stageIntegrity, OUTP
 import { withCorrection } from "@/lib/janus/stageCompiler";
 import { continuationOf, continuableFor } from "@/lib/janus/executionState";
 import { BP } from "@/lib/janus/blueprintPipeline";
-import { flatText, flatArtifact, quotedIn } from "@/lib/janus/quotes";
+import { flatArtifact, quotedIn } from "@/lib/janus/quotes";
+import { flatMaterial } from "@/lib/janus/material";
 import { statesOperations, realizeRefinement } from "@/lib/janus/blueprintRefinement";
 import { RF, withCitedEvidence } from "@/lib/janus/refreshPipeline";
 import { acceptResearch, acceptsByEntry } from "@/lib/janus/refreshAcceptance";
@@ -37,6 +38,7 @@ import { acceptResearch, acceptsByEntry } from "@/lib/janus/refreshAcceptance";
 const STAGE_FUNCTION = "invokeJanusStage";
 const SOURCE_FUNCTION = "checkJanusSources";
 const SOURCES_PER_REQUEST = 20;
+const DOCUMENT_FUNCTION = "readJanusDocument";
 const NOT_STARTED = "not_started";
 const CANCEL_STATES = ["cancel_requested", "cancelled"];
 // A revision can be left waiting for its next attempt only where an operator action can still continue it
@@ -54,6 +56,12 @@ const CANCEL_STATES = ["cancel_requested", "cancelled"];
 export const callLLM = async (stageId, prompt) => (await requestCall(stageId, prompt)).result;
 /** What the Gateway lists as callable chat models. Reads a catalog through the same function: no model runs. */
 export const gatewayCatalog = async () => (await base44.functions.invoke(STAGE_FUNCTION, { check: "catalog" })).data;
+/** The text of an attached file the browser cannot read by itself (Word, PDF, HTML). No model runs and nothing is stored. */
+export async function readDocumentFile(base64) {
+  try { return (await base44.functions.invoke(DOCUMENT_FUNCTION, { data: base64 })).data; } catch (err) {
+    throw new Error(typeof err?.response?.data?.error === "string" ? err.response.data.error : "The file could not be read: the server did not answer.");
+  }
+}
 /**
  * Open every address the research reported and learn what each one is (refreshPipeline.admitEvidence). No model runs, nothing
  * is billed and nothing is written, so a check that could not be completed may simply be repeated. Rejects when a request
@@ -135,7 +143,8 @@ export function parseLLMResponse(result, expectedKey) {
 const CENSUS_STATES = ["yes", "partly", "deferred", "no"];
 function evaluationEvidenceErrors(output, inputs) {
   const e = [], query = inputs?.["@config"]?.queryText, blueprint = inputs?.blueprint;
-  const inQuery = query ? [flatText(query)] : null, anywhere = query && blueprint ? [...inQuery, ...flatArtifact(blueprint)] : null;
+  const inQuery = query ? flatMaterial(inputs["@config"]) : null, // the query and every document attached to it
+     anywhere = query && blueprint ? [...inQuery, ...flatArtifact(blueprint)] : null;
   const census = Array.isArray(output?.census) ? output.census : [];
   if (!census.length) e.push("qualification.census: list what the operator asks for, from the query itself, each with the words it rests on");
   census.forEach((c, i) => {

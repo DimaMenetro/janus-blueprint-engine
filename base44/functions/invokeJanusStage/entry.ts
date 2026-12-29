@@ -34,7 +34,11 @@ import { isAuthorizedModel, mayServe, optionsFor, REASONING_EFFORTS } from '../.
 //  3. RECORD  when the call settles, its outcome is written to the attempt here, server-side. A session that
 //             disappears loses nothing: the record is the evidence recovery reads.
 // Every refusal below happens before the call and says so (evidence: not_started).
-const MAX_PROMPT_CHARS = 600000;
+// A guard against a runaway request, not a budget for cognition. It was 600,000. The final stages read the operator's
+// material and everything before them in full; for the Master Vision (195,000 characters) that is about 830,000, so the run
+// would have been refused at its last stages, after all of it was paid for. The models allocated to these stages read a
+// million tokens, which is well above this. The app refuses material too large for the whole run before it starts one.
+const MAX_PROMPT_CHARS = 2000000;
 // Room for the largest single artifact a stage returns. A stage that needs more is decomposed, never cut.
 const MAX_OUTPUT_TOKENS = 32000;
 const SLOT_FREE = { $in: ['', null] }; // empty, or never set (a run created before the slot existed)

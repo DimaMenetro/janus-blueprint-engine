@@ -7,7 +7,8 @@ import { PROTOCOL, modelPolicySnapshot } from "@/lib/janus/protocolRegistry";
 import { TERMINAL_STATES } from "@/lib/janus/lifecycleContract";
 import { STORAGE_MODEL, ENGINE_VERSION, ORCHESTRATOR, INTERSECTION_KEYS, QUALIFICATION_KEY } from "@/lib/janus/stageModel";
 import { base44 } from "@/api/base44Client";
-import { createRun, updateRun, loadRunView, claimInitiation } from "@/lib/janus/stageStore";
+import { createRun, updateRun, loadRunView, claimInitiation, documentList, storeDocuments } from "@/lib/janus/stageStore";
+import { MATERIAL_LIMIT, materialSize } from "@/lib/janus/material";
 import { driveStages, finalizeRun, reclose, verifyContinuation, evaluateStage, refineStage } from "@/lib/janus/stageEngine";
 import { recoverStage, closeFromLastCall } from "@/lib/janus/stageRunner";
 import { planOf, blueprintPlan, continuationOf, continuableFor, stageLabel, modeRefreshes } from "@/lib/janus/executionState";
@@ -62,9 +63,11 @@ export const REFRESH_NEEDS_FULL = "Live Refresh belongs to the Full mode: Quick 
  * With `refreshEnabled` the plan begins with live research (refreshPipeline).
  */
 export async function executeJanus(params, hooks) {
-  const { queryText, executionMode, outputMode, blueprintLevel, noveltyDial, refreshEnabled, modelSelection } = params;
+  const { queryText, executionMode, outputMode, blueprintLevel, noveltyDial, refreshEnabled, modelSelection, documents = [] } = params;
   if (refreshEnabled && !modeRefreshes(executionMode)) throw new Error(REFRESH_NEEDS_FULL); // never recorded as on where nothing would run
   const policy = modelPolicySnapshot(modelSelection, { refresh: !!refreshEnabled }); // refuses an unauthorized model before any record
+  const size = materialSize(queryText, documents);
+  if (size > MATERIAL_LIMIT) throw new Error(`The query and its documents hold ${size.toLocaleString("en-US")} characters. One run takes ${MATERIAL_LIMIT.toLocaleString("en-US")}: beyond that the last stages could not read all of it, and nothing is ever cut. Leave a document out, or split the undertaking into several runs.`);
   await assertOperator();
   const run = await createRun({
     active_attempt_id: "", // the execution slot starts free
@@ -72,7 +75,16 @@ export async function executeJanus(params, hooks) {
     novelty_dial: noveltyDial, refresh_enabled: !!refreshEnabled, status: "running", validation_errors: [], raw_json: "{}",
     storage_model: STORAGE_MODEL.staged, protocol_version: PROTOCOL.version, engine_version: ENGINE_VERSION,
     orchestrator: ORCHESTRATOR, model_policy_snapshot: policy,
+    ...(documents.length ? { documents: documentList(documents) } : {}),
   });
+  if (documents.length) {
+    try { await storeDocuments(run.id, documents); } catch (e) {
+      // Nothing was called yet. The run is closed as what it is, instead of being left open without what it was to read.
+      const message = `The attached documents could not be stored (${e.message}). No model was called.`;
+      await updateRun(run.id, { status: "failed", error_message: message, validation_errors: [message] });
+      throw new Error(message);
+    }
+  }
   const result = await advance(run.id, { keys: planOf(run), origin: "execution" }, hooks);
   return { ...result, success: result.status === "completed" };
 }

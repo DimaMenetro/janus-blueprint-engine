@@ -6,6 +6,54 @@
       "type": "string",
       "description": "The user's natural language query"
     },
+    "documents": {
+      "type": "array",
+      "description": "The documents the operator attached, in order. Their text is in RunDocument. Fixed when the run starts; empty on runs without attachments.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "D1, D2, \u2026"
+          },
+          "name": {
+            "type": "string"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "number",
+            "description": "Size of the original file"
+          },
+          "sha256": {
+            "type": "string",
+            "description": "Fingerprint of the original file"
+          },
+          "chars": {
+            "type": "number",
+            "description": "Length of the text Janus reads"
+          },
+          "parts": {
+            "type": "number",
+            "description": "How many RunDocument records hold the text"
+          },
+          "method": {
+            "type": "string",
+            "description": "How the text was read: text, word, pdf or html"
+          },
+          "pages": {
+            "type": "number"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
     "full_prompt": {
       "type": "string",
       "description": "The complete prompt sent to the LLM"

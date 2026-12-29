@@ -34,6 +34,7 @@ export const configOf = (run) => ({
   blueprintLevel: run.blueprint_level || "L2",
   noveltyDial: run.novelty_dial || "medium",
   refreshEnabled: !!run.refresh_enabled,
+  ...(run.documents?.length ? { documents: run.documents } : {}), // with their text: stageStore.loadRunView joins it
   // The day the run was created: what a live research prompt calls "current". Read from the record, never from the clock,
   // so that a stage compiled again by a later session compiles to the same prompt.
   ...(run.refresh_enabled && run.created_date ? { startedOn: String(run.created_date).slice(0, 10) } : {}),

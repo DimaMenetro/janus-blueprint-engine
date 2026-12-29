@@ -8,7 +8,8 @@ import { DOMAINS, DOMAIN_ORDER, PAIRS, PATTERNS, MODE_PROFILES, subdomainIds, pa
   patternJsonTemplate, pairLabel, protocolLabel } from "@/lib/janus/protocolRegistry";
 import { intersectionKey, INTERSECTION_KEYS, QUALIFICATION_KEY } from "@/lib/janus/stageModel";
 import { QUALITY_CRITERIA, criterionApplies, MODE_EXPECTATIONS, minAlternatives, hasCritique } from "@/lib/janus/lifecycleContract";
-import { BP, BLUEPRINT_PIPELINE_KEYS, isDeterministicStage, sourceOutline, sourceCheck } from "@/lib/janus/blueprintPipeline";
+import { BP, BLUEPRINT_PIPELINE_KEYS, isDeterministicStage, sourceCheck } from "@/lib/janus/blueprintPipeline";
+import { outlineOf, documentsOf, documentGap, documentHeading, MATERIAL_RULE } from "@/lib/janus/material";
 import { BLUEPRINT_SPECS } from "@/lib/janus/blueprintSpecs";
 import { RF, RESEARCH_KEYS, REFRESH_SUBSTAGE_KEYS } from "@/lib/janus/refreshPipeline";
 import { REFRESH_SPECS, assimilationSpec, evidenceRecords, refreshEvidence, ASSIMILATION_RULE, EVIDENCE_RULE, EVIDENCE_JUDGED } from "@/lib/janus/refreshSpecs";
@@ -263,7 +264,7 @@ const outlineBlock = (outline) => (outline.length ? [{ label: "source_outline", 
 /** Whether the stage reads evidence that live research established (and is told how to take it in). */
 const researched = (inp) => (Array.isArray(inp.refresh?.sources) && inp.refresh.sources.length > 0);
 const domainSpec = (domain) => (config, inp) => {
-  const outline = sourceOutline(config.queryText);
+  const outline = outlineOf(config);
   return {
   parseKey: domain,
   title: `DOMAIN: ${DOMAINS[domain].label.toUpperCase()}`,
@@ -354,7 +355,7 @@ Object.entries(BLUEPRINT_SPECS).forEach(([key, spec]) => {
     const made = spec(config, inp, {
       ledger: domainContext("blueprint", inp), typeLegend,
       // The objective brief compared, by code, with what the four faculties found in the same source.
-      sourceCheck: sourceCheck(config.queryText, inp[BP.brief], Object.fromEntries(DOMAIN_ORDER.map(d => [d, inp[d]]))),
+      sourceCheck: sourceCheck(config, inp[BP.brief], Object.fromEntries(DOMAIN_ORDER.map(d => [d, inp[d]]))),
       minAlternatives: minAlternatives(config.executionMode, config.noveltyDial),
       untrusted: untrusted(inp),
     });
@@ -501,6 +502,8 @@ export function compileStage({ stageKey, config, inputs = {}, evidence = [] }) {
   const pair = pairOf(stageKey);
   if (isDeterministicStage(stageKey)) throw new Error(`${stageKey} is computed by code from validated artifacts: it has no prompt`);
   if (!pair && !SPECS[stageKey]) throw new Error(`Unknown stage key: ${stageKey}`);
+  const documents = documentsOf(config), gap = documentGap(documents);
+  if (gap) throw new Error(gap);
   const spec = pair ? intersectionSpec(pair, inputs, config) : SPECS[stageKey](config, inputs, evidence);
   // Records numbered by the compiler. Refresh-derived records are U1 …: their sentences cite the evidence as E1 …, which
   // must keep meaning the evidence.
@@ -513,12 +516,13 @@ export function compileStage({ stageKey, config, inputs = {}, evidence = [] }) {
     // Structured records a stage builds on (the objective brief, the decision, the assembled draft, …): derived data.
     ...(spec.blocks || []).map(b => renderDataBlock(PLANES.derived, b.label, b.text)),
     // A stage that searches the web is not given the operator's material (refreshSpecs): it works from the direction.
-    ...(spec.withholdQuery ? [] : [renderDataBlock(PLANES.operator, "query", config.queryText)]),
+    ...(spec.withholdQuery ? [] : [renderDataBlock(PLANES.operator, "query", config.queryText),
+      ...documents.map(d => renderDataBlock(PLANES.operator, `document_${d.id}`, `${documentHeading(d)}\n\n${d.text}`))]),
   ];
   const prompt = [
     `INITIATE PROTOCOL: JANUSSMEv2.0 — ${spec.title}`,
     `STAGE KEY: ${stageKey}`,
-    spec.instructions,
+    documents.length && !spec.withholdQuery ? `${spec.instructions}\n\n${MATERIAL_RULE(documents)}` : spec.instructions,
     DATA_PLANE_LAW,
     ...blocks,
     spec.contract,
