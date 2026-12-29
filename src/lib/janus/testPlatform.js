@@ -33,7 +33,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { subdomainIds, PAIRS, PATTERNS, isAuthorizedModel } from "@/lib/janus/protocolRegistry";
+import { subdomainIds, allSubdomains, PAIRS, PATTERNS, DOMAIN_ORDER, isAuthorizedModel, researchModels, RESEARCH_ROLE } from "@/lib/janus/protocolRegistry";
 import { QUALITY_CRITERIA } from "@/lib/janus/lifecycleContract";
 import { assembleBlueprint } from "@/lib/janus/blueprintPipeline";
 
@@ -151,6 +151,26 @@ const OUT = {
   synthesis: { key_takeaways: ["k"], constraint_collisions: [], limitation_foreground: "l",
     ...Object.fromEntries(PATTERNS.map(p => [p.id, Object.fromEntries(p.fields.map(f => [f, f === "probability_wave" ? ["w"] : "v"]))])) },
 };
+// A LIVE REFRESH, deterministic: one precise question and one sourced finding for each of the 25 subdomains, one lead per
+// domain, one finding put to the test, and an assimilation that cites the record of each subdomain.
+const reportedSource = (id) => ({ title: `Measured ${id} in transit pilots`, url: `https://journal.example.org/${id}`, publisher: "Journal", published: "2026-11", kind: "peer_reviewed", says: `${id} was measured` });
+const found = (id) => ({ subdomain: id, finding: `What ${id} now shows about transit pilots`, relation: "extends", bearing: `It changes the ${id} of the pilot`, strength: "strong", sources: [reportedSource(id)] });
+const LIVE = {
+  "refresh:direction": () => ({ problem: "A city wants driverless transit that residents trust", premises: [{ id: "P1", premise: "Residents accept driverless vehicles once they are safe", if_false: "Safety alone does not carry the pilot" }],
+    directions: allSubdomains().map(s => ({ subdomain: s.id, bearing: `How ${s.id} bears on the pilot`, questions: [`Which driverless shuttle deployment reported ${s.id} evidence on rider trust?`], would_change: "The order of the pilot", weight: "useful" })) }),
+  ...Object.fromEntries(DOMAIN_ORDER.map(d => [`refresh:research:${d}`, () => ({
+    coverage: subdomainIds(d).map(id => ({ subdomain: id, outcome: "found", searched: [`${id} driverless shuttle trust`], note: "" })),
+    findings: subdomainIds(d).map(found), leads: [{ lead: `An unsettled ${d} claim`, why: "Two results disagree", subdomain: subdomainIds(d)[0] }] })])),
+  "refresh:leads": () => ({ tests: [{ finding: "N1", result: "weakened", because: "A later study had a smaller sample" }], pursued: [{ lead: "N26", result: "Settled by the later study" }],
+    findings: [{ ...found("ai_ml"), about: "N1", finding: "The later study with a smaller sample", relation: "contradicts", sources: [{ ...reportedSource("later"), title: "A later study of transit pilots" }] }], left_open: ["Whether trust survives an accident"] }),
+};
+/** The assimilation: for each subdomain, the first evidence record the prompt shows for it. */
+const assimilated = (prompt) => {
+  const records = JSON.parse(prompt.match(/label=retrieved_source_corpus[^\n]*>>>\n([\s\S]*?)\n<<<END_JANUS_DATA>>>/)[1]);
+  const first = (id) => records.find(r => (r.subdomains || []).includes(id));
+  return { mode: "tier1", attempted: true, limitations: "Eleven months of pilots only", subdomain_updates: Object.fromEntries(allSubdomains().map(({ id }) => [id, first(id) ? `${id} changed the picture [${first(id).id}]` : "no sufficiently strong current update established"])),
+    key_developments: records.slice(0, 3).map(r => `Development ${r.id} matters here [${r.id}]`), challenges: [{ premise: "Safety alone earns trust", evidence: [records[0].id], consequence: "The pilot must earn trust by consent" }], set_aside: [] };
+};
 /** The operator's query as a compiled prompt shows it: what an evaluator quotes from. */
 const queryOf = (prompt) => prompt.match(/plane=operator label=query>>>\n([\s\S]*?)\n<<<END_JANUS_DATA>>>/)[1].split("\n").map(l => l.replace(/^│ ?/, "")).find(l => /\p{L}/u.test(l));
 // The independent evaluator: its own census of the query, its first reading, and a pass on every critique criterion
@@ -177,6 +197,11 @@ const FAIL_MESSAGE = "provider returned 500";
 const db = { Run: [], RunStage: [], RunAttempt: [] };
 const llm = { failOn: null, invalidOn: null, failTimes: {}, invalidTimes: {}, failMessage: FAIL_MESSAGE, transport: {}, pending: [],
   override: {}, sequence: {}, verdicts: {}, findings: {}, calls: [], prompts: [], stages: [], gate: null, effective: {}, finish: {}, raw: {}, models: [] };
+/**
+ * Stand-in for checkJanusSources (same contract): `standing` for every address, `of[url]` for one of them ({ standing, note, … });
+ * `fail`: how many of the next requests do not get through. `asked`: every source it was asked about.
+ */
+const sources = { standing: "confirmed", of: {}, fail: 0, asked: [] };
 const session = { user: { ...OPERATOR } };
 let n = 0;
 
@@ -238,6 +263,12 @@ const faultFor = (key) => {
   return Array.isArray(f) ? f.shift() || null : f || null;
 };
 const invoke = async (name, payload) => {
+  if (name === "checkJanusSources") {
+    if (sources.fail > 0) { sources.fail -= 1; throw networkError(); }
+    if (session.user?.role !== "admin") throw httpError(403, { error: "Janus execution is limited to operators" });
+    sources.asked.push(...clone(payload.sources));
+    return { status: 200, data: { checked_at: "2026-12-29T12:00:00.000Z", results: payload.sources.map(s => ({ url: s.url, standing: sources.standing, ...(sources.of[s.url] || {}) })) } };
+  }
   if (name !== "invokeJanusStage") throw httpError(404, { error: `Function ${name} not found` });
   const fault = faultFor(String(payload.prompt).match(/^STAGE KEY: (\S+)$/m)?.[1]);
   if (fault === "unreached") throw networkError();
@@ -255,6 +286,7 @@ const invoke = async (name, payload) => {
   const spec = stage.provenance?.model;
   if (!spec?.requested) throw refusal(409, "model_not_recorded", "This stage version records no model, so no call is made for it. Start a new version of the stage.");
   if (!isAuthorizedModel(spec.requested)) throw refusal(409, "model_not_authorized", `This stage version records a model Janus is not authorized to request (${spec.requested})`);
+  if (spec.role === RESEARCH_ROLE.id && !researchModels().includes(spec.requested)) throw refusal(409, "model_not_authorized", `This stage version researches live, and records a model not known to be able to (${spec.requested})`);
   const open = db.RunAttempt.filter(a => a.stage_id === stage.id && a.outcome === "in_flight");
   if (open.length !== 1 || open[0].claim_state !== "unclaimed") throw refusal(409, "attempt_claimed", "This stage has no unclaimed attempt: one attempt is one call");
   const attempt = open[0];
@@ -315,12 +347,14 @@ const model = async (prompt) => {
   if (llm.override[key]) return { [key]: clone(llm.override[key]) }; // structurally valid output a test wants to seed
   if (key === "blueprint") return { blueprint: prompt.includes("HOW YOU CHANGE IT — OPERATIONS") ? operationsFor(prompt) : blueprintFor(prompt) };
   if (PIPELINE[key]) return { [key]: PIPELINE[key](prompt) };
+  if (LIVE[key]) return { [key]: LIVE[key](prompt) };
+  if (key === "refresh" && prompt.includes("label=retrieved_source_corpus")) return { refresh: assimilated(prompt) };
   if (key === "qualification") return { qualification: evaluation(prompt) };
   return { [key]: OUT[key] || { insight: `${key} insight`, tension: `${key} tension`, resolution: `${key} resolution` } };
 };
 
 export const platform = {
-  db, llm, session, out: OUT, blueprintFor, pipeline: PIPELINE,
+  db, llm, session, sources, out: OUT, blueprintFor, pipeline: PIPELINE, live: LIVE,
   base44: {
     entities,
     functions: { invoke },
@@ -329,6 +363,7 @@ export const platform = {
   reset() {
     db.Run.length = 0; db.RunStage.length = 0; db.RunAttempt.length = 0;
     session.user = { ...OPERATOR };
+    Object.assign(sources, { standing: "confirmed", of: {}, fail: 0 }); sources.asked.length = 0;
     llm.failOn = null; llm.invalidOn = null; llm.failTimes = {}; llm.invalidTimes = {}; llm.failMessage = FAIL_MESSAGE; llm.transport = {}; llm.pending.length = 0;
     llm.override = {}; llm.sequence = {}; llm.verdicts = {}; llm.findings = {}; llm.calls.length = 0; llm.prompts.length = 0; llm.stages.length = 0; llm.gate = null;
     llm.effective = {}; llm.finish = {}; llm.raw = {}; llm.models.length = 0;

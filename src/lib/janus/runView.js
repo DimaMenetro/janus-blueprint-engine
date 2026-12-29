@@ -11,6 +11,7 @@ import {
 } from "@/lib/janus/stageModel";
 import { stageInputs } from "@/lib/janus/stageCompiler";
 import { BLUEPRINT_SUBSTAGE_KEYS } from "@/lib/janus/blueprintPipeline";
+import { REFRESH_SUBSTAGE_KEYS } from "@/lib/janus/refreshPipeline";
 
 /** The inputs the canonical compiler declares for a stage key (a key it does not know declares none). */
 export const declaredInputs = (key) => (STAGE_KEY_ORDER.includes(key) ? stageInputs(key) : []);
@@ -124,7 +125,9 @@ export function composeRunView(run, records = [], attempts = []) {
   // Blueprint, read by the Blueprint surface, the qualification and the export. Kept apart from `artifacts`, which
   // stays the set of protocol artifacts completion is counted in.
   const pipeline = Object.fromEntries(BLUEPRINT_SUBSTAGE_KEYS.filter(k => graph.active[k]).map(k => [k, graph.active[k].output]));
-  return { run, storage, artifacts: composeArtifacts(graph.active), pipeline, stageInfo: graph.info, lineage: graph.lineage, attempts: byStage };
+  // The same for a live Refresh: what was asked, what each researcher found, and which sources code admitted or threw out.
+  const research = Object.fromEntries(REFRESH_SUBSTAGE_KEYS.filter(k => graph.active[k]).map(k => [k, graph.active[k].output]));
+  return { run, storage, artifacts: composeArtifacts(graph.active), pipeline, research, stageInfo: graph.info, lineage: graph.lineage, attempts: byStage };
 }
 
 /** Rerun needs from durable state: missing, failed or invalid revisions, and stale dependents. */

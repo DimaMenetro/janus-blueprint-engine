@@ -130,7 +130,10 @@ describe("no second active roster in executable code", () => {
     });
     walkServer(serverRoot);
     const rel = (f) => path.relative(serverRoot, f);
-    expect(server.map(rel).sort()).toEqual(["functions/invokeJanusStage/entry.ts", "shared/errorResponse.ts", "shared/janusModels.ts"]); // the retired diagnostics stay retired
+    // EXTENDED 2026-12-29 under DIMA's directives (P-3 §XV–§XVI: live Refresh supersedes the absence of retrieval; L-010
+    // item 4): the source check of a live Refresh adds one function and its one shared module. Neither calls a model, which
+    // is asserted below. The list stays exact, so any other server file still fails here.
+    expect(server.map(rel).sort()).toEqual(["functions/checkJanusSources/entry.ts", "functions/invokeJanusStage/entry.ts", "shared/errorResponse.ts", "shared/janusModels.ts", "shared/sourceCheck.ts"]); // the retired diagnostics stay retired
     const text = (f) => fs.readFileSync(path.join(serverRoot, f), "utf8");
     const listed = [...text("shared/janusModels.ts").match(/AUTHORIZED_MODELS = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
     expect([...listed].sort()).toEqual(Object.keys(MODELS).sort());
@@ -138,5 +141,9 @@ describe("no second active roster in executable code", () => {
     expect(prohibited).toEqual(MODEL_POLICY.prohibited_model_prefixes);
     expect(text("functions/invokeJanusStage/entry.ts")).not.toMatch(/gemini|sonnet|opus|claude|gpt_|automatic|InvokeLLM|integrations\.Core|add_context_from_internet|file_urls|web_search|tools\s*:/i);
     expect(text("shared/errorResponse.ts")).not.toMatch(/\bmodel\s*:|gemini|sonnet|claude|add_context_from_internet|file_urls/i);
+    ["functions/checkJanusSources/entry.ts", "shared/sourceCheck.ts"].forEach(f => expect(text(f)).not.toMatch(/\bmodel\s*:|gemini|sonnet|claude|gpt_|aiGateway|chat\/completions|InvokeLLM|integrations|asServiceRole|entities/i));
+    // The web reaches a model through one place only: the shared list, and only for the research role (refreshLive.test.js).
+    const web = (f) => /web_search/i.test(text(f));
+    expect(server.map(rel).filter(web)).toEqual(["shared/janusModels.ts"]);
   });
 });

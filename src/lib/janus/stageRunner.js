@@ -31,8 +31,12 @@ import { continuationOf, continuableFor } from "@/lib/janus/executionState";
 import { BP } from "@/lib/janus/blueprintPipeline";
 import { flatText, flatArtifact, quotedIn } from "@/lib/janus/quotes";
 import { statesOperations, realizeRefinement } from "@/lib/janus/blueprintRefinement";
+import { RF, withCitedEvidence } from "@/lib/janus/refreshPipeline";
+import { acceptResearch, acceptsByEntry } from "@/lib/janus/refreshAcceptance";
 
 const STAGE_FUNCTION = "invokeJanusStage";
+const SOURCE_FUNCTION = "checkJanusSources";
+const SOURCES_PER_REQUEST = 20;
 const NOT_STARTED = "not_started";
 const CANCEL_STATES = ["cancel_requested", "cancelled"];
 // A revision can be left waiting for its next attempt only where an operator action can still continue it
@@ -50,6 +54,23 @@ const CANCEL_STATES = ["cancel_requested", "cancelled"];
 export const callLLM = async (stageId, prompt) => (await requestCall(stageId, prompt)).result;
 /** What the Gateway lists as callable chat models. Reads a catalog through the same function: no model runs. */
 export const gatewayCatalog = async () => (await base44.functions.invoke(STAGE_FUNCTION, { check: "catalog" })).data;
+/**
+ * Open every address the research reported and learn what each one is (refreshPipeline.admitEvidence). No model runs, nothing
+ * is billed and nothing is written, so a check that could not be completed may simply be repeated. Rejects when a request
+ * fails: half a check is no check.
+ */
+export async function checkSources(sources) {
+  const results = [];
+  let checkedAt = new Date().toISOString();
+  for (let i = 0; i < sources.length; i += SOURCES_PER_REQUEST) {
+    const batch = sources.slice(i, i + SOURCES_PER_REQUEST);
+    const { data } = await base44.functions.invoke(SOURCE_FUNCTION, { sources: batch });
+    if (data?.results?.length !== batch.length) throw new Error("the source check returned an incomplete answer");
+    batch.forEach((s, j) => results.push({ ...data.results[j], url: s.url, title: s.title }));
+    checkedAt = data.checked_at || checkedAt;
+  }
+  return { results, checkedAt };
+}
 /** The call, with what the function reported about it: { result, call } (`call` = the attempt's model_call record). */
 async function requestCall(stageId, prompt) {
   try {
@@ -168,7 +189,7 @@ export function validateStageOutput(stageKey, output, { inputs, settling = false
  */
 export function resolveTransport(stageKey, t, integrity, { call: n = 1, partial = null } = {}) {
   // `partial`: what earlier calls of this revision established and this one builds on (a refinement's kept operations
-  // and declined findings). A call that adds nothing to it — it failed, it was cut off, it could not be read — leaves
+  // and declined findings; what a research stage already found). A call that adds nothing to it — it failed, it was cut off, it could not be read — leaves
   // it as it was.
   const res = resolveCall(stageKey, t, integrity, n, partial);
   return res.partial || !partial ? res : { ...res, partial };
@@ -201,10 +222,15 @@ function resolveCall(stageKey, t, integrity, n, partial) {
   // answer stays on the attempt). What is validated and stored is the Blueprint, like for every other stage.
   const byOperations = stageKey === BP.final && statesOperations(parsed.data, integrity);
   const made = byOperations ? realizeRefinement(parsed.data, integrity, { prior: partial, last: n >= RETRY_POLICY.max_attempts_per_stage }) : null;
-  const data = normalizeStageOutput(stageKey, made ? made.blueprint : parsed.data);
+  // A RESEARCH ANSWER is accepted entry by entry: what is usable is kept across attempts, so no search is bought twice.
+  const accepted = acceptsByEntry(stageKey) ? acceptResearch(stageKey, parsed.data, integrity, partial?.research) : null;
+  const read = normalizeStageOutput(stageKey, made ? made.blueprint : accepted ? accepted.artifact : parsed.data);
+  // An assimilated live Refresh carries the evidence it cites, put there by code from the checked record.
+  const data = stageKey === RF.final && integrity?.[RF.sources] ? withCitedEvidence(read, integrity[RF.sources]) : read;
   const validation = validateStageOutput(stageKey, data, { inputs: integrity, settling: true });
   if (made?.errors.length) Object.assign(validation, { valid: false, errors: [...new Set([...made.errors, ...validation.errors])] });
-  const progress = made ? { partial: { ...made.progress, errors: validation.errors } } : {};
+  if (accepted && !validation.valid) validation.errors.push(...accepted.refused);
+  const progress = made ? { partial: { ...made.progress, errors: validation.errors } } : accepted ? { partial: { research: accepted.artifact, stageKey, errors: validation.errors } } : {};
   // Parsed but invalid is settled failure evidence (plan §12.2), never successful cognition.
   if (!validation.valid) {
     const shown = validation.errors.slice(0, 5).join("; ") + (validation.errors.length > 5 ? ` (+${validation.errors.length - 5} more)` : "");

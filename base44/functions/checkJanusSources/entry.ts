@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { internalError } from '../../shared/errorResponse.ts';
-import { usableAddress, isPrivateAddress, readableForm, doiOf, judge, judgeRecord, dateOf } from '../../shared/sourceCheck.ts';
+import { usableAddress, isPrivateAddress, readableForm, doiOf, judge, judgeRecord, dateOf, titleText } from '../../shared/sourceCheck.ts';
 
 // Opens the web addresses a Refresh research stage reported and says what each one is (shared/sourceCheck.ts). No model
 // is called, nothing is written, and no text of a page is returned: only whether it is the document that was named,
@@ -74,9 +74,15 @@ async function registered(doi) {
   const id = encodeURIComponent(doi).replace(/%2F/gi, '/');
   try {
     const cross = await fetch(`https://api.crossref.org/works/${id}`, { headers: HEADERS, signal: within() });
-    if (cross.ok) { const m = (await cross.json())?.message; return { titles: [...(m?.title || []), ...(m?.subtitle?.length ? [`${m.title?.[0] || ''} ${m.subtitle[0]}`] : [])], date: dateOf((m?.issued?.['date-parts']?.[0] || []).join('-')) }; }
+    if (cross.ok) {
+      const m = (await cross.json())?.message, title = titleText(m?.title?.[0]), subtitle = titleText(m?.subtitle?.[0]);
+      return { titles: [title, ...(subtitle ? [`${title}: ${subtitle}`] : [])].filter(Boolean), date: dateOf((m?.issued?.['date-parts']?.[0] || []).join('-')) };
+    }
     const cite = await fetch(`https://api.datacite.org/dois/${id}`, { headers: HEADERS, signal: within() });
-    if (cite.ok) { const a = (await cite.json())?.data?.attributes; return { titles: (a?.titles || []).map((t) => t.title).filter(Boolean), date: String(a?.publicationYear || '') }; }
+    if (cite.ok) {
+      const a = (await cite.json())?.data?.attributes;
+      return { titles: (a?.titles || []).map((t) => titleText(t.title)).filter(Boolean), date: String(a?.publicationYear || '') };
+    }
   } catch (_e) {
     return null;
   }

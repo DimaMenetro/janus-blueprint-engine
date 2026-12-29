@@ -95,12 +95,18 @@ describe("one canonical engine", () => {
   // stage and its prompt, never a model; the model comes only from the stage revision's record and only if
   // authorized, and a revision that records none gets no call; the prompt is the only content sent; nothing reaches
   // the built-in integration, files, tools or web options. The remaining assertions below are unchanged.
+  // NOTE 2026-12-29 (live Refresh, P-3 §XV, L-010 item 4): the function still names no web option, but it no longer means that
+  // none is ever sent. A revision whose recorded role is research gets one, added by shared/janusModels.optionsFor and by
+  // nothing else. The guarantee that replaces "no web, ever" is asserted here and in refreshLive.test.js.
   it("the model call runs in one narrow backend function: the prompt is the only content, and the model comes from the stage record", () => {
     const fn = fs.readFileSync(path.resolve(process.cwd(), "base44/functions/invokeJanusStage/entry.ts"), "utf8");
     expect(fn.match(/\/chat\/completions/g)).toHaveLength(1);
     expect(fn).not.toMatch(/InvokeLLM|integrations\.Core|automatic|web_search|file_urls|tools\s*:/i);
     expect(fn).toContain("const { stage_id, prompt, check } = (await req.json().catch(() => null)) || {};"); // nothing else is read from the request
     expect(fn).toContain("const spec = stage.provenance?.model;");
+    expect(fn.match(/optionsFor\(/g)).toHaveLength(1);
+    expect(fn).toContain("...optionsFor(spec)"); // the web follows the recorded role of the revision, never the request
+    expect(fn.indexOf("mayServe(spec)")).toBeLessThan(fn.indexOf("claim_state: 'claimed'")); // a model that cannot search is refused before any call
     expect(fn).toMatch(/if \(!spec\?\.requested\) return refuse\(409, 'model_not_recorded'/);          // never defaulted
     expect(fn).toMatch(/if \(!isAuthorizedModel\(spec\.requested\)\) return refuse\(409, 'model_not_authorized'/);
     expect(fn).toContain("messages: [{ role: 'user', content: prompt }]");

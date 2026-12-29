@@ -10,8 +10,9 @@ import { outcomeAfterStageFailure } from "@/lib/janus/lifecycleContract";
 import { completionOf, deriveQualification, recordedInputs, inputIntegrity, blueprintAudit, enforceStepConfidence, refinementBasis } from "@/lib/janus/qualification";
 import { REFINE_INPUT } from "@/lib/janus/blueprintSpecs";
 import { loadRunView, updateRun, recordDeterministicStage } from "@/lib/janus/stageStore";
-import { runStage, continueStage, closeFromLastCall, validateStageOutput } from "@/lib/janus/stageRunner";
+import { runStage, continueStage, closeFromLastCall, validateStageOutput, checkSources } from "@/lib/janus/stageRunner";
 import { BP, BLUEPRINT_PIPELINE_KEYS, isDeterministicStage, assembleBlueprint } from "@/lib/janus/blueprintPipeline";
+import { RF, reportedSources, admitEvidence } from "@/lib/janus/refreshPipeline";
 import { composeArtifacts } from "@/lib/janus/runView";
 import { compileStage, stageInputs, requiredInputs, templateVersionOf } from "@/lib/janus/stageCompiler";
 import { stageFailures, continuationOf, rerunOnly } from "@/lib/janus/executionState";
@@ -35,6 +36,11 @@ const DETERMINISTIC = {
     // Invariants code can establish are established here, before the critic and the refiner read the draft.
     const { blueprint, corrections } = enforceStepConfidence(assembleBlueprint(inputs), artifacts);
     return { blueprint, audit: { ...blueprintAudit(config, { ...artifacts, blueprint }, inputs[BP.brief]), ...(corrections.length ? { confidence_corrections: corrections } : {}) } };
+  },
+  // THE SOURCE CHECK of a live Refresh: every address the research reported is opened, and only what exists becomes evidence.
+  [RF.sources]: async (inputs) => {
+    const { results, checkedAt } = await checkSources(reportedSources(inputs));
+    return admitEvidence(inputs, results, checkedAt);
   },
 };
 
@@ -68,7 +74,7 @@ export async function executeStage({ view, stageKey, origin, evidence = [], onBe
   const staged = view.storage === STORAGE_MODEL.staged;
   // The mode's Synthesis-before-Blueprint rule binds staged runs (the engine's own plan). A historical Run is
   // re-run as before: its record predates the plan and is never held to it.
-  const missing = requiredInputs(stageKey, staged ? view.run.execution_mode : undefined).filter(k => !active(k));
+  const missing = requiredInputs(stageKey, staged ? view.run.execution_mode : undefined, staged && view.run.refresh_enabled).filter(k => !active(k));
   if (missing.length) return { skipped: { stageKey, missing } };
   const inputKeys = stageInputs(stageKey).filter(active);
   // CONSUMPTION BOUNDARY (lifecycleContract §5b). An input is read only if it holds today's mandatory integrity.
@@ -82,11 +88,17 @@ export async function executeStage({ view, stageKey, origin, evidence = [], onBe
   const integrity = { ...inputs, [CONFIG_INPUT]: config, ...(refine ? refinementBasis(refine.base, refine.deficiencies) : {}) };
   if (refine) inputs[REFINE_INPUT] = refine;
   if (isDeterministicStage(stageKey)) {
-    // No prompt, no call, no attempt: the revision is computed, validated and recorded settled in one write.
-    const output = DETERMINISTIC[stageKey](inputs, config);
+    // No prompt, no model call, no attempt: the revision is computed, validated and recorded settled in one write.
+    let output;
+    try { output = await DETERMINISTIC[stageKey](inputs, config); } catch (e) {
+      // Only the source check can end here: the web, or the way to it, did not answer. Nothing was bought and nothing is
+      // recorded, so the run stays open at this stage and Resume repeats it.
+      if (stageKey !== RF.sources) throw e;
+      return { refused: { reason: "source_check_unavailable", message: `${stageKey}: the reported sources could not be checked (${e.message}). No model was called and nothing was recorded: resume the run to try again.` } };
+    }
     const validation = validateStageOutput(stageKey, output, { inputs: integrity });
-    const record = await recordDeterministicStage({ runId: view.run.id, stageKey, origin, output, validation,
-      revision: (view.stageInfo[stageKey]?.max_revision || 0) + 1, dependsOn: inputKeys.map(k => active(k).id), templateVersion: templateVersionOf(stageKey) });
+    const record = await recordDeterministicStage({ runId: view.run.id, stageKey, origin, output, validation, ...(stageKey === RF.sources ? { method: "source_check" } : {}),
+      revision: (view.stageInfo[stageKey]?.max_revision || 0) + 1, dependsOn: inputKeys.map(k => active(k).id), templateVersion: templateVersionOf(stageKey, config) });
     if (onBegan) await onBegan(record);
     return validation.valid ? { record } : { failure: { evidence: "schema_failure", message: record.error_message, attempts: 0 } };
   }
@@ -98,7 +110,9 @@ export async function executeStage({ view, stageKey, origin, evidence = [], onBe
     runId: view.run.id, stageKey, origin, onBegan, integrity, model,
     revision: (view.stageInfo[stageKey]?.max_revision || 0) + 1,
     dependsOn: inputKeys.map(k => active(k).id),
-    templateVersion: compiled.templateVersion, sources: compiled.sources,
+    // Evidence handed in from outside is recorded here. Evidence a stage read from its own dependencies is already on the
+    // record, in full, in the exact revisions `depends_on` names: it is not written a second time on every stage.
+    templateVersion: compiled.templateVersion, sources: evidence.length ? compiled.sources : [],
     prompt: compiled.prompt, parseKey: compiled.parseKey,
     staged: view.storage === STORAGE_MODEL.staged, // only a staged run has an execution slot
     ...(refine ? { refines: { blueprint_stage_id: refine.blueprintStageId, evaluation_stage_id: refine.evaluationStageId, cycle: refine.cycle, deficiencies: refine.deficiencies } } : {}),
@@ -222,7 +236,7 @@ export async function driveStages({ runId, keys, origin, force = false, onDurabl
     // built on the predecessor of a pipeline stage this same operation set out to replace and could not. It would
     // be paid cognition known in advance to rest on what the operator asked to replace. The current Blueprint and
     // everything valid stay as they are; the failure is reported.
-    const lost = force && isPipeline(stageKey) ? requiredInputs(stageKey, staged ? view.run.execution_mode : undefined).filter(k => isPipeline(k) && unreplaced.has(k)) : [];
+    const lost = force && isPipeline(stageKey) ? requiredInputs(stageKey, staged ? view.run.execution_mode : undefined, staged && view.run.refresh_enabled).filter(k => isPipeline(k) && unreplaced.has(k)) : [];
     if (lost.length) {
       errors.push(`${stageKey}: not started — ${lost.join(", ")}, which it builds on, produced no valid new version in this operation`);
       unreplaced.add(stageKey);
@@ -258,18 +272,19 @@ export async function verifyContinuation(view, stage) {
   const deps = recorded.map(id => byId[id]);
   if (stage.protocol_version !== PROTOCOL.version) reasons.push(`protocol version changed (${stage.protocol_version} → ${PROTOCOL.version})`);
   // The identity of THIS stage's prompt template. Another stage's prompt changing is not a change to this operation.
-  const template = templateVersionOf(key);
+  const config = configOf(view.run), template = templateVersionOf(key, config);
   if (stage.prompt_template_version !== template) reasons.push(`prompt template changed (${stage.prompt_template_version} → ${template})`);
   if (deps.some(d => d?.status !== "succeeded")) reasons.push("a recorded dependency revision is no longer available");
   // The inputs the engine would read for this stage now must be exactly the revisions this one recorded.
   const now = stageInputs(key).map(k => view.stageInfo[k]?.active?.id).filter(Boolean);
   if ([...now].sort().join("|") !== [...recorded].sort().join("|")) reasons.push("its dependency revisions are no longer the active ones");
+  // Recorded only for evidence that came from outside the run's own record (executeStage), which cannot be read again.
   if (stage.provenance?.sources?.length) reasons.push("it read external evidence whose text is not stored");
   // The function makes no call for a revision that records no model, so such a revision can never be continued.
   if (!stage.provenance?.model?.requested) reasons.push("it records no model (it was started before explicit model allocation)");
   if (reasons.length) return { ok: false, reasons };
 
-  const compiled = compileStage({ stageKey: key, config: configOf(view.run), inputs: Object.fromEntries(deps.map(d => [d.stage_key, d.output])) });
+  const compiled = compileStage({ stageKey: key, config, inputs: Object.fromEntries(deps.map(d => [d.stage_key, d.output])) });
   const fingerprint = await fingerprintInputs({ stageKey: key, templateVersion: compiled.templateVersion, dependsOn: recorded, prompt: compiled.prompt });
   if (fingerprint !== stage.input_fingerprint) return { ok: false, reasons: ["the prompt compiled from its recorded inputs no longer matches its input fingerprint"] };
   return { ok: true, prompt: compiled.prompt };
@@ -347,7 +362,8 @@ export async function finalizeRun(runId, outcome = {}, { origin = "execution", o
   if (view.storage !== STORAGE_MODEL.staged || outcome.unresolved || outcome.refused || outcome.blocked) return view;
   const cancelled = outcome.cancelled || ["cancel_requested", "cancelled"].includes(view.run.status);
   const lifecycle = cancelled ? "cancelled"
-    : completionOf(view).complete ? "completed" : outcomeAfterStageFailure(Object.keys(view.artifacts).length);
+    // What a run holds includes its live research: it was paid for, it is valid, and completing the run builds on it.
+    : completionOf(view).complete ? "completed" : outcomeAfterStageFailure(Object.keys(view.artifacts).length + Object.keys(view.research).length);
   const q = await persistClose(view, lifecycle);
   if (q.needsEvaluation) {
     await onDurableChange(runId);

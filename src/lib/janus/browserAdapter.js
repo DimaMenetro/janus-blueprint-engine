@@ -10,7 +10,7 @@ import { base44 } from "@/api/base44Client";
 import { createRun, updateRun, loadRunView, claimInitiation } from "@/lib/janus/stageStore";
 import { driveStages, finalizeRun, reclose, verifyContinuation, evaluateStage, refineStage } from "@/lib/janus/stageEngine";
 import { recoverStage, closeFromLastCall } from "@/lib/janus/stageRunner";
-import { stagePlan, blueprintPlan, continuationOf, continuableFor, stageLabel } from "@/lib/janus/executionState";
+import { planOf, blueprintPlan, continuationOf, continuableFor, stageLabel, modeRefreshes } from "@/lib/janus/executionState";
 import { REFRESH_UNAVAILABLE_MESSAGE } from "@/lib/janus/stageCompiler";
 import { rerunImpact } from "@/lib/janus/rerunImpact";
 import { completionImpact } from "@/lib/janus/completionImpact";
@@ -55,23 +55,25 @@ async function advance(runId, { keys, origin, force = false }, hooks = {}) {
   }
 }
 
+export const REFRESH_NEEDS_FULL = "Live Refresh belongs to the Full mode: Quick and Standard are partial profiles without it. Choose Full, or turn Refresh off.";
 /**
- * New run: every stage of the mode's plan, in order. `modelSelection` ({ profile, overrides }) is the operator's
+ * New run: every stage of the mode's plan, in order. `modelSelection` ({ profile, overrides, research }) is the operator's
  * model allocation; it is resolved and recorded on the run before anything else, and never changes afterwards.
+ * With `refreshEnabled` the plan begins with live research (refreshPipeline).
  */
 export async function executeJanus(params, hooks) {
   const { queryText, executionMode, outputMode, blueprintLevel, noveltyDial, refreshEnabled, modelSelection } = params;
-  if (refreshEnabled) throw new Error(REFRESH_UNAVAILABLE_MESSAGE); // fail closed before any record or model call
-  const policy = modelPolicySnapshot(modelSelection); // refuses an unauthorized model before any record
+  if (refreshEnabled && !modeRefreshes(executionMode)) throw new Error(REFRESH_NEEDS_FULL); // never recorded as on where nothing would run
+  const policy = modelPolicySnapshot(modelSelection, { refresh: !!refreshEnabled }); // refuses an unauthorized model before any record
   await assertOperator();
   const run = await createRun({
     active_attempt_id: "", // the execution slot starts free
     query_text: queryText, execution_mode: executionMode, output_mode: outputMode, blueprint_level: blueprintLevel,
-    novelty_dial: noveltyDial, refresh_enabled: refreshEnabled, status: "running", validation_errors: [], raw_json: "{}",
+    novelty_dial: noveltyDial, refresh_enabled: !!refreshEnabled, status: "running", validation_errors: [], raw_json: "{}",
     storage_model: STORAGE_MODEL.staged, protocol_version: PROTOCOL.version, engine_version: ENGINE_VERSION,
     orchestrator: ORCHESTRATOR, model_policy_snapshot: policy,
   });
-  const result = await advance(run.id, { keys: stagePlan(executionMode), origin: "execution" }, hooks);
+  const result = await advance(run.id, { keys: planOf(run), origin: "execution" }, hooks);
   return { ...result, success: result.status === "completed" };
 }
 
@@ -87,10 +89,9 @@ export async function resumeJanus(runId, hooks) {
   const view = await loadRunView(runId);
   if (!view) throw new Error("Run not found");
   if (view.storage !== STORAGE_MODEL.staged) throw new Error("Historical runs are read-only and cannot be resumed");
-  if (view.run.refresh_enabled) throw new Error(REFRESH_UNAVAILABLE_MESSAGE);
   if (TERMINAL_STATES.includes(view.run.status)) throw new Error(`This run has ended (${view.run.status}) and is not resumed. A finished run recovers through a re-run, which produces a new revision.`);
   await assertOperator();
-  const result = await advance(runId, { keys: stagePlan(view.run.execution_mode), origin: "resume" }, hooks);
+  const result = await advance(runId, { keys: planOf(view.run), origin: "resume" }, hooks);
   return { ...result, success: result.status === "completed" };
 }
 

@@ -1,10 +1,14 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { internalError } from '../../shared/errorResponse.ts';
-import { isAuthorizedModel, REASONING_EFFORTS } from '../../shared/janusModels.ts';
+import { isAuthorizedModel, mayServe, optionsFor, REASONING_EFFORTS } from '../../shared/janusModels.ts';
 
 // The call for ONE attempt of ONE in-flight Janus stage revision that the caller can read. Nothing else.
 // The prompt is compiled by the canonical stage compiler; this function carries it to the AI Gateway as the single
-// user message of one chat completion. No tool, file or web option is ever attached.
+// user message of one chat completion. No tool and no file is ever attached.
+//
+// THE WEB (live Refresh, 2026-12-29). A stage revision whose recorded role is research is called with the Gateway's live
+// search; no other revision ever is (shared/janusModels.ts, optionsFor). The role is written on the revision when it is
+// created. A request cannot ask for the web, and neither can anything written in a prompt.
 //
 // MODEL POLICY is enforced at this boundary. The request carries a stage and its prompt, never a model. The model
 // and the reasoning effort are read from the revision record (RunStage.provenance.model), which is fixed when the
@@ -97,6 +101,7 @@ export default async function(req) {
     const spec = stage.provenance?.model;
     if (!spec?.requested) return refuse(409, 'model_not_recorded', 'This stage version records no model, so no call is made for it. Start a new version of the stage.');
     if (!isAuthorizedModel(spec.requested)) return refuse(409, 'model_not_authorized', `This stage version records a model Janus is not authorized to request (${String(spec.requested).slice(0, 60)})`);
+    if (!mayServe(spec)) return refuse(409, 'model_not_authorized', `This stage version researches live, and records a model not known to be able to (${String(spec.requested).slice(0, 60)})`);
     const effort = REASONING_EFFORTS.includes(spec.effort) ? spec.effort : null;
 
     // The attempt this request is for: the stage's ONE open attempt, and only if nobody has claimed it.
@@ -125,7 +130,7 @@ export default async function(req) {
       const response = await fetch(`${endpoint(gateway)}/chat/completions`, {
         method: 'POST',
         headers: gatewayHeaders(gateway),
-        body: JSON.stringify({ model: spec.requested, messages: [{ role: 'user', content: prompt }], max_tokens: MAX_OUTPUT_TOKENS, ...(effort ? { reasoning_effort: effort } : {}) }),
+        body: JSON.stringify({ model: spec.requested, messages: [{ role: 'user', content: prompt }], max_tokens: MAX_OUTPUT_TOKENS, ...(effort ? { reasoning_effort: effort } : {}), ...optionsFor(spec) }),
       });
       const raw = await response.text();
       if (!response.ok) throw Object.assign(new Error(detailOf(raw) || `the gateway answered ${response.status}`), { status: response.status });

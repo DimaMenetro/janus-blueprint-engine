@@ -12,7 +12,10 @@ import { RESEARCH_PARTS, entryFaults, researchRecords, searchesWeb, RF } from "@
 const arr = (v) => (Array.isArray(v) ? v : []);
 const text = (x) => { const s = typeof x === "string" ? x : JSON.stringify(x); return s.length > 400 ? `${s.slice(0, 400)}…` : s; };
 
-/** One answer on top of what earlier answers of this revision established. Returns the artifact so far. */
+/**
+ * One answer on top of what earlier answers of this revision established (`prior`: the artifact so far).
+ * Returns { artifact, refused }: `refused` names the entries of THIS answer that could not be used, for the retry.
+ */
 export function acceptResearch(stageKey, answer, inputs, prior = null) {
   const schema = JANUS_SCHEMA.properties[stageKey].properties, records = stageKey === RF.leads ? researchRecords(inputs) : null;
   const parts = Object.keys(RESEARCH_PARTS).filter(p => schema[p]), refused = [];
@@ -28,9 +31,8 @@ export function acceptResearch(stageKey, answer, inputs, prior = null) {
     out[part] = [...held.values()];
   });
   if (schema.left_open) out.left_open = [...new Set([...arr(prior?.left_open), ...arr(answer?.left_open).filter(x => typeof x === "string" && x.trim())])];
-  // What was refused and has since been supplied is no longer missing; the rest stays on the record.
-  const not_accepted = [...arr(prior?.not_accepted), ...refused];
-  return { ...out, ...(not_accepted.length ? { not_accepted } : {}) };
+  const not_accepted = [...arr(prior?.not_accepted), ...refused]; // stays on the record: nothing a search returned disappears unsaid
+  return { artifact: { ...out, ...(not_accepted.length ? { not_accepted } : {}) }, refused: refused.map(r => `${r.part} entry not accepted (${r.reason}): ${r.entry}`) };
 }
 
 export const acceptsByEntry = (stageKey) => searchesWeb(stageKey);

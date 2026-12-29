@@ -10,8 +10,8 @@ import { intersectionKey, INTERSECTION_KEYS, QUALIFICATION_KEY } from "@/lib/jan
 import { QUALITY_CRITERIA, criterionApplies, MODE_EXPECTATIONS, minAlternatives, hasCritique } from "@/lib/janus/lifecycleContract";
 import { BP, BLUEPRINT_PIPELINE_KEYS, isDeterministicStage, sourceOutline, sourceCheck } from "@/lib/janus/blueprintPipeline";
 import { BLUEPRINT_SPECS } from "@/lib/janus/blueprintSpecs";
-import { RF, RESEARCH_KEYS, REFRESH_SUBSTAGE_KEYS, researchDomain } from "@/lib/janus/refreshPipeline";
-import { REFRESH_SPECS, assimilationSpec, evidenceRecords, refreshEvidence, ASSIMILATION_RULE } from "@/lib/janus/refreshSpecs";
+import { RF, RESEARCH_KEYS, REFRESH_SUBSTAGE_KEYS } from "@/lib/janus/refreshPipeline";
+import { REFRESH_SPECS, assimilationSpec, evidenceRecords, refreshEvidence, ASSIMILATION_RULE, EVIDENCE_RULE, EVIDENCE_JUDGED } from "@/lib/janus/refreshSpecs";
 import { keptResearch } from "@/lib/janus/refreshAcceptance";
 import { DATA_PLANE_LAW, PLANES, sealEvidence, renderEvidenceBlock, renderDataBlock, assertBoundaryIntegrity } from "@/lib/janus/evidenceBoundary";
 import { JANUS_SCHEMA } from "@/components/janus/janusSchema";
@@ -350,13 +350,17 @@ Object.entries(BLUEPRINT_SPECS).forEach(([key, spec]) => {
   // WHAT IS TRUE NOW reaches every stage that reasons toward the Blueprint, not only its last one: a candidate that ignores
   // what research overturned cannot be repaired by a refiner who knows it. The brief reads the operator's words alone.
   const untrusted = (inp) => (key === BP.brief ? [] : refreshEvidence(inp.refresh, "blueprint"));
-  SPECS[key] = (config, inp) => ({ parseKey: key, untrusted: untrusted(inp), ...spec(config, inp, {
-    ledger: domainContext("blueprint", inp), typeLegend,
-    // The objective brief compared, by code, with what the four faculties found in the same source.
-    sourceCheck: sourceCheck(config.queryText, inp[BP.brief], Object.fromEntries(DOMAIN_ORDER.map(d => [d, inp[d]]))),
-    minAlternatives: minAlternatives(config.executionMode, config.noveltyDial),
-    untrusted: untrusted(inp),
-  }) });
+  SPECS[key] = (config, inp) => {
+    const made = spec(config, inp, {
+      ledger: domainContext("blueprint", inp), typeLegend,
+      // The objective brief compared, by code, with what the four faculties found in the same source.
+      sourceCheck: sourceCheck(config.queryText, inp[BP.brief], Object.fromEntries(DOMAIN_ORDER.map(d => [d, inp[d]]))),
+      minAlternatives: minAlternatives(config.executionMode, config.noveltyDial),
+      untrusted: untrusted(inp),
+    });
+    const evidence = researched(inp) && key !== BP.brief ? `\n\n${EVIDENCE_RULE}` : "";
+    return { parseKey: key, untrusted: untrusted(inp), ...made, instructions: `${made.instructions}${evidence}` };
+  };
 });
 
 /** The Blueprint as it is judged: its own words, and what its refinement changed — without the replayable operations. */
@@ -397,7 +401,7 @@ JUDGE THE THINKING, NOT ITS FAMILIARITY. An unconventional mechanism is not an e
 Mode: ${config.executionMode || "unspecified"} — expected at least ${expect.min_alternatives ?? 0} serious alternative(s) and ${expect.min_non_obvious_insights ?? 1} non-obvious insight(s).
 
 CRITERIA:
-${critique.map((c, i) => `${i + 1}. ${c.id} — ${c.standard}`).join("\n")}`,
+${critique.map((c, i) => `${i + 1}. ${c.id} — ${c.standard}`).join("\n")}${researched(inp) ? `\n\n${EVIDENCE_JUDGED}` : ""}`,
     context: JSON.stringify({
       blueprint: judged(inp.blueprint),
       ...(inp[BP.candidates] ? { candidates_considered: inp[BP.candidates] } : {}),

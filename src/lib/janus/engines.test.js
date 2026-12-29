@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("@/api/base44Client", async () => ({ base44: (await import("@/lib/janus/testPlatform")).platform.base44 }));
 
 import { platform as h } from "@/lib/janus/testPlatform";
-import { executeJanus, rerunSynthesis, rerunBlueprint, REFRESH_UNAVAILABLE_MESSAGE } from "@/lib/janus/browserAdapter";
+import { executeJanus, rerunSynthesis, rerunBlueprint } from "@/lib/janus/browserAdapter";
 import { validateJanusOutput } from "@/components/janus/janusSchema";
 import { composeRunView, rerunNeeds } from "@/lib/janus/runView";
 import { PAIRS, STAGE_ORDER } from "@/lib/janus/protocolRegistry";
@@ -74,10 +74,22 @@ describe("execution — durable stages (Phase 3 exit tests, on the canonical eng
     expect(result.errors.some(e => e.startsWith("blueprint: LLM call failed"))).toBe(true);
   });
 
-  it("Refresh ON still fails closed before any record or model call", async () => {
-    await expect(execute("full", { refreshEnabled: true })).rejects.toThrow(REFRESH_UNAVAILABLE_MESSAGE);
+  // REPLACED 2026-12-29 under DIMA's directives (P-3 §XV: Refresh must be a complete live capability; §XVI: "Some failed tests
+  // concern requirements explicitly superseded by subsequent operator decisions, including … previous absence of live
+  // retrieval", with authorization to update exactly those assertions; L-010 item 4). The old assertion refused every run
+  // with Refresh on, because there was no retrieval. What it protected is kept: a run asked to be current is never
+  // reasoned from training data. Without evidence that code could confirm, no faculty starts and no label says otherwise.
+  it("Refresh ON fails closed: without confirmed evidence no faculty starts, and a mode without Refresh refuses it before any record", async () => {
+    await expect(execute("quick", { refreshEnabled: true })).rejects.toThrow(/belongs to the Full mode/);
     expect(h.db.Run).toHaveLength(0);
     expect(h.llm.calls).toHaveLength(0);
+
+    h.sources.standing = "missing"; // every address the research reports turns out not to exist
+    const { runId, status } = await execute("full", { refreshEnabled: true });
+    expect(status).toBe("partial");
+    expect(byKey(runId, "refresh:sources")).toEqual([expect.objectContaining({ status: "failed", error_message: expect.stringContaining("no reported source could be confirmed to exist") })]);
+    expect(stagesOf(runId).filter(s => ["refresh", "corpus", "cogito", "animus", "actus", "blueprint:brief"].includes(s.stage_key))).toEqual([]);
+    expect(h.db.Run[0].released_blueprint_stage_id).toBe("");
   });
 });
 

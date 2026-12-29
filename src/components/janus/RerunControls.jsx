@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { RefreshCw, Layers, Map } from "lucide-react";
 import { rerunNeeds } from "@/lib/janus/runView";
-import { stagePlan, blueprintPlan } from "@/lib/janus/executionState";
+import { planOf, blueprintPlan } from "@/lib/janus/executionState";
 import { INTERSECTION_KEYS, STORAGE_MODEL } from "@/lib/janus/stageModel";
 import { useExecution } from "@/components/janus/ExecutionContext";
 import RerunImpactPreview from "@/components/janus/RerunImpactPreview";
@@ -21,7 +21,7 @@ export default function RerunControls({ view, t, isDark, onRerunComplete, isAdmi
   const hasBlueprint = !!view.artifacts.blueprint;
   const synthesisMissing = !view.artifacts.synthesis;
   // A staged run re-runs only stages of its own plan (a partial profile has no synthesis stages).
-  const inPlan = (key) => view.storage !== STORAGE_MODEL.staged || stagePlan(view.run.execution_mode).includes(key);
+  const inPlan = (key) => view.storage !== STORAGE_MODEL.staged || planOf(view.run).includes(key);
   const showSynthesisRerun = needs.synthesis && inPlan("synthesis");
   const showBlueprintRerun = needs.blueprint;
 

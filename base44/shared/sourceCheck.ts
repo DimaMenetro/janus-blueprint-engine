@@ -38,6 +38,8 @@ const ENTITY = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', nd
 const point = (n) => { try { return String.fromCodePoint(n); } catch (_e) { return ' '; } };
 const plain = (s) => String(s || '').replace(/&#x([0-9a-f]+);/gi, (_, h) => point(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => point(Number(d)))
   .replace(/&([a-z]+);/gi, (m, n) => ENTITY[n.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim();
+/** A title as a registry or a page writes it, without its markup. */
+export const titleText = (s) => plain(String(s || '').replace(/<[^>]+>/g, ' '));
 const attr = (tag, name) => { const m = tag.match(new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i')); return m ? m[2] ?? m[3] ?? m[4] : ''; };
 /** What a page says of itself: the titles it gives, the date it gives, and its text. */
 export function pageFacts(html) {

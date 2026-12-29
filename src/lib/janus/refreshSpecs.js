@@ -50,6 +50,9 @@ export const ASSIMILATION_RULE = `WHAT IS TRUE NOW. The untrusted block "refresh
 - Where it contradicts what you would have said, it is the better witness of the present. Revise the finding, or say what makes the evidence insufficient. Do not pass over it.
 - Let it change the reasoning, not the bibliography: what is now possible, no longer true, already tried, newly forbidden or cheaper than assumed.
 - Name the source where a finding rests on it. Evidence that was weakened or overturned when tested carries that with it.`;
+/** The same for every stage that builds the Blueprint, and for the judge of it. */
+export const EVIDENCE_RULE = `WHAT IS TRUE NOW. The untrusted block "refresh_derived_evidence" holds what live research established for this problem, with the premises it contradicts (refresh_challenge) and the evidence behind it (E1, E2, …). Build on what is true now: do not propose what the evidence shows has failed, is forbidden or no longer holds, and use what it shows has become possible. Where the plan goes against a piece of evidence, say so and say why. Name the source in the text where a step rests on it; E ids are not handles, so they never go into derived_from. "confirmed" means code found the document, not that its claim is right.`;
+export const EVIDENCE_JUDGED = `CURRENT EVIDENCE. The untrusted block "refresh_derived_evidence" holds what live research established while this Blueprint was made. A Blueprint that relies on something this evidence overturns, or passes over a premise it contradicts (refresh_challenge) without answering it, has an error of substance. Judge the evidence too: a weak or unconfirmed source overturns nothing by itself.`;
 
 // ── Specifications ─────────────────────────────────────────────────
 const SEARCH_METHOD = `HOW TO SEARCH:

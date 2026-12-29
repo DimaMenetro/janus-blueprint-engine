@@ -235,6 +235,12 @@ Keep this list exact. Session start: ledger L-009 matched its record; P-1 and P-
   - The researcher gets the direction, not the operator's query (disclosure, focus, cost).
   - Source check: a free backend function that opens each address. Standings: confirmed, exists, unconfirmed (refuses or does not answer), mismatch, missing. The last two are excluded. An update may not rest on unconfirmed evidence alone.
   - Refresh ON and Refresh failed: the domains do not start. Cheap, and never silently out of date.
+- [x] **T4 live Refresh, ENGINE DONE (2026-12-29, L-011). 395/395 in 20 files. Never run live; no paid call.**
+  - Files: `refreshPipeline.js` (stages, schemas, admission, integrity), `refreshSpecs.js` (prompts, what later stages read), `refreshAcceptance.js` (a research answer is kept entry by entry across attempts), `refreshLive.test.js` (27; three rules were broken on purpose and each was caught). Server: `checkJanusSources` + `shared/sourceCheck.ts` (free; tried against 12 real addresses: arXiv, Nature, Wiley and ACM through their DOI, EUR-Lex, an invented id, a wrong title, a private address: all judged correctly), `shared/janusModels.ts` `optionsFor` / `mayServe`.
+  - Template `stage-compiler/2026-12-29.2` for the research stages and for `refresh` with Refresh on. With Refresh off every prompt is byte for byte what it was.
+  - Two inherited assertions changed under P-3 §XVI and L-010, marked in place: `engines.test.js` "Refresh ON fails closed" (now: without confirmed evidence no faculty starts) and the exact list of server files in `protocolRegistry.test.js`. A note and three added assertions in `stageEngine.test.js`: the function names no web option, but a revision whose recorded role is research is sent one by `optionsFor`.
+  - A run whose research succeeded and whose later stage failed ends `partial`, not `failed`: research counts as valid work (`finalizeRun`).
+  - **Unmeasured until the first approved live call:** whether the Gateway takes the web option together with `reasoning_effort: high`; how long a research call lasts; whether the research model returns the JSON contract while searching. A rejection before the model runs would settle as `provider_error`.
 - [ ] plan statuses of what is still open below · [ ] screens for the new parts · [ ] exports · [ ] print · [ ] attachments and large documents · [ ] Diagnostics model panel · [ ] live Refresh (T4)
 
 ## Next action
