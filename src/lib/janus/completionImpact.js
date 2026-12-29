@@ -23,7 +23,7 @@
 import { STORAGE_MODEL, QUALIFICATION_KEY, revisionLabel } from "@/lib/janus/stageModel";
 import { requiredInputs } from "@/lib/janus/stageCompiler";
 import { declaredInputs } from "@/lib/janus/runView";
-import { stagePlan, stageLabel, continuationOf } from "@/lib/janus/executionState";
+import { planOf, stageLabel, continuationOf } from "@/lib/janus/executionState";
 import { inputIntegrity } from "@/lib/janus/qualification";
 import { viewSignature } from "@/lib/janus/rerunImpact";
 
@@ -38,7 +38,7 @@ export const COMPLETION_REASONS = {
 export function completionImpact(view, { repair = false } = {}) {
   const { run, stageInfo } = view;
   const staged = view.storage === STORAGE_MODEL.staged;
-  const plan = staged ? stagePlan(run.execution_mode) : [];
+  const plan = staged ? planOf(run) : [];
   const item = (key, extra = {}) => ({ key, label: stageLabel(key), id: stageInfo[key]?.active?.id || key,
     revision: stageInfo[key]?.active ? `${revisionLabel(stageInfo[key].active)} → new` : "new", ...extra });
 
@@ -57,7 +57,7 @@ export function completionImpact(view, { repair = false } = {}) {
       : repair && unfit.has(key) ? "repair"
       : declaredInputs(key).some(k => produced.has(k)) ? "follows" : null;
     if (!reason) { kept.push({ key, label: stageLabel(key), id: info.active.id, revision: revisionLabel(info.active) }); continue; }
-    const absent = requiredInputs(key, run.execution_mode).filter(k => lost.has(k) || (!stageInfo[k]?.active && !produced.has(k)));
+    const absent = requiredInputs(key, run.execution_mode, run.refresh_enabled).filter(k => lost.has(k) || (!stageInfo[k]?.active && !produced.has(k)));
     const bad = declaredInputs(key).filter(k => unfit.has(k) && !produced.has(k) && stageInfo[k]?.active);
     if (absent.length || bad.length) {
       lost.add(key);
@@ -74,7 +74,6 @@ export function completionImpact(view, { repair = false } = {}) {
   const refusals = [];
   if (!staged) refusals.push("historical runs are completed through an explicit re-run");
   else {
-    if (run.refresh_enabled && produced.has("refresh")) refusals.push("live Refresh is unavailable (fail-closed)");
     if (run.status === "cancel_requested") refusals.push("cancellation was requested for this run; nothing new is started");
     const running = Object.values(stageInfo).map(i => i.latest).find(s => s?.status === "running");
     if (running) {

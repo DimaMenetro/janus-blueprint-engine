@@ -31,12 +31,12 @@ export function neutralize(value) {
 
 const EVIDENCE_FIELDS = ["kind", "title", "origin", "published_at", "retrieved_at", "quality", "text"];
 
-/** Normalize untrusted records into the only shape the compiler accepts. Ids are assigned by the compiler. */
-export function sealEvidence(records = []) {
+/** Normalize untrusted records into the only shape the compiler accepts. Ids are assigned by the compiler (`prefix`: its letter for this block). */
+export function sealEvidence(records = [], prefix = "E") {
   if (!Array.isArray(records)) throw new Error("Evidence must be an array of source records");
   return records.map((r, i) => {
     const rec = typeof r === "string" ? { text: r } : (r || {});
-    const sealed = { id: `E${i + 1}` };
+    const sealed = { id: `${prefix}${i + 1}` };
     EVIDENCE_FIELDS.forEach(f => { if (rec[f] != null) sealed[f] = neutralize(typeof rec[f] === "string" ? rec[f] : JSON.stringify(rec[f])); });
     if (Array.isArray(rec.subdomains)) sealed.subdomains = rec.subdomains.map(neutralize);
     return sealed;

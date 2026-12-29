@@ -7,6 +7,7 @@
 import { MODE_PROFILES, PAIRS, PATTERNS, CONFIDENCE_TAXONOMY, CONFIDENCE_NORMALIZATION,
   lowestConfidence, subdomainIds, DOMAIN_ORDER } from "@/lib/janus/protocolRegistry";
 import { pipelineIntegrity, refinementErrors, sourceOutline } from "@/lib/janus/blueprintPipeline";
+import { refreshIntegrity } from "@/lib/janus/refreshPipeline";
 
 // ── 1. LIFECYCLE (persisted run status) ────────────────────────────
 export const LIFECYCLE_STATES = ["queued", "running", "validating", "completed", "failed", "partial", "cancel_requested", "cancelled"];
@@ -234,6 +235,8 @@ function sourceReadingErrors(domain, output, config) {
 export function stageIntegrity(stageKey, output, { inputs, settling = false } = {}) {
   if (String(stageKey).startsWith("intersection:")) return PAIR_FIELDS.filter(f => !output?.[f]).map(f => `${stageKey}.${f}: missing`);
   const config = inputs?.["@config"];
+  // A live Refresh: every subdomain accounted for, every sentence resting on evidence code found to exist.
+  if (stageKey === "refresh" || String(stageKey).startsWith("refresh:")) return refreshIntegrity(stageKey, output, inputs, config);
   // The final Blueprint: its own mandatory parts, plus what it owes the draft and the critique it was refined from.
   if (stageKey === "blueprint") return [...INTEGRITY.blueprint(output), ...refinementErrors(output, inputs), ...stepConfidenceErrors(output, inputs)];
   if (INTEGRITY[stageKey]) return [...INTEGRITY[stageKey](output, inputs), ...(settling && DOMAIN_ORDER.includes(stageKey) ? sourceReadingErrors(stageKey, output, config) : [])];

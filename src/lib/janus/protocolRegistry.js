@@ -299,14 +299,17 @@ export const MODE_PROFILES = {
  *             this tier at all. The VERSION is read from the identifier itself (statedVersion): tier and version
  *             together are the model's identity, and both must match for an answer to count as verified;
  *  standing   what establishes the identifier at runtime. "listed": in the Gateway's own catalog (read 2026-11-27,
- *             at no cost). "called": an actual Gateway call returned (DIMA's recorded probes, 2026-11-26).
+ *             at no cost). "called": an actual Gateway call returned (DIMA's recorded probes, 2026-11-26; the runs of
+ *             2026-11-27 for Sonnet);
+ *  searches   an actual Gateway call of it returned live, sourced research from the web (the same probes). Only such a
+ *             model may research for Refresh.
  */
 export const MODELS = {
-  claude_opus_5_5: { label: "Claude Opus 5.5", family: "claude", signature: "opus", standing: "listed and called" },
-  "claude-sonnet-5": { label: "Claude Sonnet 5", family: "claude", signature: "sonnet", standing: "listed, not yet called" },
+  claude_opus_5_5: { label: "Claude Opus 5.5", family: "claude", signature: "opus", standing: "listed and called", searches: true },
+  "claude-sonnet-5": { label: "Claude Sonnet 5", family: "claude", signature: "sonnet", standing: "listed and called" },
   claude_opus_4_8: { label: "Claude Opus 4.8 (historical comparison)", family: "claude", signature: "opus", standing: "called, not listed" },
   gpt_6_2_astra: { label: "GPT-6.2 Astra", family: "gpt", signature: "astra", standing: "listed, not yet called" },
-  gemini_3_8_flash: { label: "Gemini 3.8 Flash", family: "gemini", signature: "flash", standing: "listed and called (web search)", research: true },
+  gemini_3_8_flash: { label: "Gemini 3.8 Flash", family: "gemini", signature: "flash", standing: "listed and called (web search)", research: true, searches: true },
 };
 /** Never requested, whatever is selected. The operator's rule names Gemini 3.1 only; other Gemini versions stand on their own. */
 const PROHIBITED_MODEL_PREFIXES = ["gemini_3_1"];
@@ -315,13 +318,15 @@ export const isAuthorizedModel = (id) => typeof id === "string" && Object.protot
 export const modelLabel = (id) => MODELS[id]?.label || id || "not recorded";
 /** Models a cognitive role may be given (the research model retrieves; it does not reason for Janus). */
 export const cognitionModels = () => Object.keys(MODELS).filter(id => !MODELS[id].research);
+/** Models that may search the web for Refresh. */
+export const researchModels = () => Object.keys(MODELS).filter(id => MODELS[id].searches);
 
 export const MODEL_POLICY = {
   operational_model: "explicit allocation by cognitive role, fixed on every stage version (Sonnet substrate, Opus for consequential reasoning)",
   prohibited_model_prefixes: PROHIBITED_MODEL_PREFIXES,
   hidden_fallback_allowed: false,
   transport: "ai_gateway",
-  refresh_architecture: "direction from the objective → retrieval by an internet-enabled model as durable attempts → evidence in the data plane → assimilation inside each domain",
+  refresh_architecture: "direction from the objective → research by an internet-enabled model as durable attempts → every source checked by code → evidence in the data plane → assimilation, then inside each domain",
 };
 
 /**
@@ -341,13 +346,21 @@ export const COGNITIVE_ROLES = {
   qualification: { label: "Independent qualification", note: "A judge from another family is less partial to the work it grades." },
   assimilation: { label: "Refresh declaration and assimilation", note: "Stating the knowledge boundary; reading retrieved evidence." },
 };
+/**
+ * THE RESEARCH ROLE stands apart from the cognitive ones: it searches the web and does not reason for Janus, and only a
+ * run with Refresh on has it. Such a run records it in its allocation beside the others; no other run mentions it.
+ */
+export const RESEARCH_ROLE = { id: "research", label: "Refresh research", note: "Live web search: four researchers and one investigator. Code checks every source they name." };
+export const DEFAULT_RESEARCH_MODEL = "gemini_3_8_flash";
 const STAGE_ROLES = {
+  "refresh:direction": "comprehension", "refresh:leads": RESEARCH_ROLE.id,
   refresh: "assimilation", corpus: "domain", cogito: "domain", animus: "domain", actus: "domain", synthesis: "nexus",
   "blueprint:brief": "comprehension", "blueprint:candidates": "generation", "blueprint:selection": "judgment", "blueprint:skeleton": "judgment",
   "blueprint:expansion": "elaboration", "blueprint:criteria": "elaboration", "blueprint:critique": "critique", blueprint: "refinement",
   qualification: "qualification",
 };
-export const roleOf = (stageKey) => (String(stageKey).startsWith("intersection:") ? "intersection" : STAGE_ROLES[stageKey] || null);
+export const roleOf = (stageKey) => (String(stageKey).startsWith("intersection:") ? "intersection"
+  : String(stageKey).startsWith("refresh:research:") ? RESEARCH_ROLE.id : STAGE_ROLES[stageKey] || null);
 
 /** Highest effort the Gateway accepted in the recorded probes ("max" was rejected). The effort applied is not reported back. */
 export const REASONING_EFFORTS = ["high", "medium", "low"];
@@ -380,10 +393,19 @@ export function resolveAllocation({ profile = DEFAULT_PROFILE, overrides = {} } 
   const customized = Object.keys(COGNITIVE_ROLES).some(r => roles[r].model !== base.models[r] || roles[r].effort !== DEFAULT_EFFORT);
   return { profile, customized, roles };
 }
-/** What a Run records when it starts (and never changes afterwards). */
-export function modelPolicySnapshot(selection) {
+/** The model that researches for a run with Refresh on: the operator's choice among those that can search, or the default. */
+export function resolveResearch(selection = {}) {
+  const { model = DEFAULT_RESEARCH_MODEL, effort = DEFAULT_EFFORT } = selection?.research || {};
+  if (!isAuthorizedModel(model) || !MODELS[model].searches) throw new Error(`${model} is not a model Janus may research with`);
+  if (!REASONING_EFFORTS.includes(effort)) throw new Error(`${effort} is not a reasoning effort the transport accepts`);
+  return { model, effort };
+}
+/** What a Run records when it starts (and never changes afterwards). `refresh`: the run researches live. */
+export function modelPolicySnapshot(selection, { refresh = false } = {}) {
   const { profile, customized, roles } = resolveAllocation(selection);
-  return { ...MODEL_POLICY, profile, customized, allocation: roles };
+  if (!refresh) return { ...MODEL_POLICY, profile, customized, allocation: roles };
+  const research = resolveResearch(selection);
+  return { ...MODEL_POLICY, profile, customized: customized || research.model !== DEFAULT_RESEARCH_MODEL || research.effort !== DEFAULT_EFFORT, allocation: { ...roles, [RESEARCH_ROLE.id]: research } };
 }
 /** The model a stage runs on under a recorded snapshot: { role, requested, effort }, or null when none is recorded. */
 export function stageModel(snapshot, stageKey) {

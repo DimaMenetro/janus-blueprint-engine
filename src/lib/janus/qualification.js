@@ -9,7 +9,7 @@ import { completionManifest, enforceConfidencePropagation, normalizeTag, qualify
   QUALITY_CRITERIA, criterionApplies, MODE_EXPECTATIONS, stageIntegrity, MAX_REFINEMENT_CYCLES } from "@/lib/janus/lifecycleContract";
 import { QUALIFICATION_KEY, STORAGE_MODEL, CONFIG_INPUT, configOf } from "@/lib/janus/stageModel";
 import { BP } from "@/lib/janus/blueprintPipeline";
-import { continuationOf, continuableFor, stagePlan } from "@/lib/janus/executionState";
+import { continuationOf, continuableFor, planOf } from "@/lib/janus/executionState";
 
 /** Durable artifacts in the shape the contract reads (six intersections and four patterns named apart). */
 export function contractArtifacts(artifacts) {
@@ -45,7 +45,7 @@ export function inputIntegrity(view, key) {
 export function completionOf(view) {
   const manifest = completionManifest(view.run.execution_mode, contractArtifacts(view.artifacts), { refreshEnabled: !!view.run.refresh_enabled });
   if (view.run.storage_model !== STORAGE_MODEL.staged) return manifest;
-  const durable = stagePlan(view.run.execution_mode).flatMap(key =>
+  const durable = planOf(view.run).flatMap(key =>
     inputIntegrity(view, key).map(e => (key.startsWith("intersection:") ? e : `${key}: ${e}`)));
   const substrate = substrateFindings(view);
   const extra = [...new Set([...durable, ...substrate.blocking])].filter(e => !manifest.blocking.includes(e));
@@ -67,6 +67,7 @@ export function completionOf(view) {
 export function substrateOf(view, rev) {
   if (!rev || rev.legacy) return null;
   if (rev.provenance?.method === "deterministic") return { standing: "computed", note: "computed by code: no model was called", call: null };
+  if (rev.provenance?.method === "source_check") return { standing: "computed", note: "code opened every reported address: no model was called", call: null };
   const made = (view.attempts?.[rev.id] || []).filter(a => a.outcome !== "not_started" && a.outcome !== "in_flight");
   const call = (made.filter(a => a.outcome === "succeeded").pop() || made[made.length - 1])?.model_call || null;
   const fixed = rev.provenance?.model;
@@ -89,7 +90,7 @@ export function substrateOf(view, rev) {
  */
 export function substrateFindings(view) {
   const blocking = [], unconfirmed = [], unreported = [], unrecorded = [];
-  stagePlan(view.run.execution_mode).forEach(key => {
+  planOf(view.run).forEach(key => {
     const s = substrateOf(view, view.stageInfo[key]?.active);
     if (!s) return;
     if (s.standing === "substituted") blocking.push(`${key}: ${s.note}. Re-run the stage.`);

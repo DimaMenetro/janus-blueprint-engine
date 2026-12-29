@@ -7,6 +7,7 @@ import { MODE_PROFILES, PAIRS, DOMAINS } from "@/lib/janus/protocolRegistry";
 import { STORAGE_MODEL, STAGE_KEY_ORDER, QUALIFICATION_KEY, intersectionKey } from "@/lib/janus/stageModel";
 import { UI_STATES, TERMINAL_STATES, RETRY_POLICY, retryDecision, hasCritique } from "@/lib/janus/lifecycleContract";
 import { BP, BLUEPRINT_PIPELINE_KEYS, BLUEPRINT_STAGE_LABELS, isDeterministicStage } from "@/lib/janus/blueprintPipeline";
+import { REFRESH_SUBSTAGE_KEYS, REFRESH_STAGE_LABELS } from "@/lib/janus/refreshPipeline";
 
 /**
  * SAME-REVISION RETRY CONTINUATION (Phase 6) — read from the durable attempt ledger of ONE revision, never stored.
@@ -68,10 +69,15 @@ export function rerunOnly(stage, attempts = []) {
  * produces the four formal patterns — and the Blueprint follows it. A pair is no longer started in between the
  * domains. What a pair reads is unchanged (its two domains), so its cognition is the same; only its place is.
  */
-export function stagePlan(mode) {
+export function stagePlan(mode, { refresh = false } = {}) {
   const stages = (MODE_PROFILES[mode] || MODE_PROFILES.standard).stages;
-  return stages.flatMap(s => (s === "synthesis" ? [...PAIRS.map(p => intersectionKey(p.id)), s] : s === "blueprint" ? blueprintPlan(mode) : [s]));
+  return stages.flatMap(s => (s === "synthesis" ? [...PAIRS.map(p => intersectionKey(p.id)), s] : s === "blueprint" ? blueprintPlan(mode)
+    : s === "refresh" && refresh ? [...REFRESH_SUBSTAGE_KEYS, s] : [s]));
 }
+/** The plan of a recorded run. A live Refresh adds its research stages, on a staged run that asked for it. */
+export const planOf = (run) => stagePlan(run.execution_mode, { refresh: run.storage_model === STORAGE_MODEL.staged && !!run.refresh_enabled });
+/** Whether a mode has a Refresh stage at all: the partial profiles have none, so there is nothing to turn on. */
+export const modeRefreshes = (mode) => !!MODE_PROFILES[mode]?.stages.includes("refresh");
 /**
  * BLUEPRINT FINAL FORM (plan §15, Phase 9): the Blueprint is a pipeline of durable stages ending in `blueprint`,
  * the final refinement. The self-critique stage belongs to the modes whose contract has adversarial critique
@@ -84,7 +90,7 @@ export const modelStagePlan = (mode) => stagePlan(mode).filter(k => !isDetermini
 export function stageLabel(key) {
   const pair = PAIRS.find(p => intersectionKey(p.id) === key);
   if (pair) return pair.domains.map(d => DOMAINS[d].label).join(" × ");
-  if (BLUEPRINT_STAGE_LABELS[key]) return BLUEPRINT_STAGE_LABELS[key];
+  if (BLUEPRINT_STAGE_LABELS[key] || REFRESH_STAGE_LABELS[key]) return BLUEPRINT_STAGE_LABELS[key] || REFRESH_STAGE_LABELS[key];
   if (key === QUALIFICATION_KEY) return "Quality qualification";
   return DOMAINS[key]?.label || key.charAt(0).toUpperCase() + key.slice(1);
 }
@@ -115,7 +121,7 @@ const EXTRA_LABELS = {
 export function deriveExecutionState(view, { driving = false } = {}) {
   const { run, stageInfo, storage } = view;
   const staged = storage === STORAGE_MODEL.staged;
-  const plan = stagePlan(run.execution_mode);
+  const plan = planOf(run);
   const keys = [...plan, ...STAGE_KEY_ORDER.filter(k => !plan.includes(k) && stageInfo[k])];
   // A revision can be waiting for its next attempt only where it can still be continued (continuableFor).
   // Elsewhere the same records read as an unsettled revision, which "Check recorded outcome" closes from its

@@ -9,3 +9,12 @@ export const REASONING_EFFORTS = ['high', 'medium', 'low'];
 
 export const isAuthorizedModel = (id) => typeof id === 'string' && AUTHORIZED_MODELS.includes(id)
   && !PROHIBITED_MODEL_PREFIXES.some((p) => id.startsWith(p));
+
+// LIVE RESEARCH (Refresh). One cognitive role may reach the web: research. Which revision has it is written on the
+// revision when it is created, like its model; a request or a prompt cannot ask for it. Only the models that an actual
+// Gateway call has shown to return live, sourced research may hold it (the same list as in the registry).
+export const RESEARCH_ROLE = 'research';
+export const RESEARCH_MODELS = ['claude_opus_5_5', 'gemini_3_8_flash'];
+export const mayServe = (spec) => isAuthorizedModel(spec?.requested) && (spec.role !== RESEARCH_ROLE || RESEARCH_MODELS.includes(spec.requested));
+// The Gateway accepted this option as an empty object in the recorded probes and rejected every setting inside it.
+export const optionsFor = (spec) => (spec?.role === RESEARCH_ROLE ? { web_search_options: {} } : {});

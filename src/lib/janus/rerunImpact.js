@@ -16,7 +16,7 @@
 import { STAGE_KEY_ORDER, QUALIFICATION_KEY, STORAGE_MODEL, revisionLabel } from "@/lib/janus/stageModel";
 import { requiredInputs } from "@/lib/janus/stageCompiler";
 import { declaredInputs } from "@/lib/janus/runView";
-import { stagePlan, stageLabel, continuationOf } from "@/lib/janus/executionState";
+import { planOf, stageLabel, continuationOf } from "@/lib/janus/executionState";
 
 const ordered = (keys) => STAGE_KEY_ORDER.filter(k => keys.has(k));
 const item = (s) => ({ key: s.stage_key, label: stageLabel(s.stage_key), id: s.id, revision: revisionLabel(s) });
@@ -33,9 +33,10 @@ function refusalsFor(view, wanted, plan) {
   if (!wanted.size) out.push("choose at least one stage");
   for (const k of wanted) {
     if (k === QUALIFICATION_KEY) out.push("the quality evaluation is not re-run as a stage; use the evaluation controls");
-    else if (!STAGE_KEY_ORDER.includes(k) || (staged && !stagePlan(run.execution_mode).includes(k))) out.push(`${k} is not a stage of this run's ${run.execution_mode} plan`);
+    else if (!STAGE_KEY_ORDER.includes(k) || (staged && !planOf(run).includes(k))) out.push(`${k} is not a stage of this run's ${run.execution_mode} plan`);
   }
-  if (wanted.has("refresh") && run.refresh_enabled) out.push("live Refresh is unavailable (fail-closed)");
+  // A staged run holds the evidence its Refresh read, and can research again. A historical one holds neither.
+  if (wanted.has("refresh") && run.refresh_enabled && !staged) out.push("this historical run did not keep the sources its Refresh read, so it cannot be repeated");
   if (run.status === "cancel_requested") out.push("cancellation was requested for this run; nothing new is started");
   const running = Object.values(stageInfo).map(i => i.latest).find(s => s?.status === "running");
   if (running) {
@@ -49,7 +50,7 @@ function refusalsFor(view, wanted, plan) {
     out.push("this run has not finished. Resume it first; a re-run then replaces what it left failed or stale");
   }
   for (const k of plan) {
-    const absent = requiredInputs(k, staged ? run.execution_mode : undefined).filter(r => !stageInfo[r]?.active && !plan.slice(0, plan.indexOf(k)).includes(r));
+    const absent = requiredInputs(k, staged ? run.execution_mode : undefined, staged && run.refresh_enabled).filter(r => !stageInfo[r]?.active && !plan.slice(0, plan.indexOf(k)).includes(r));
     if (absent.length) out.push(`${k} needs ${absent.join(", ")}, which has no valid revision`);
   }
   return out;

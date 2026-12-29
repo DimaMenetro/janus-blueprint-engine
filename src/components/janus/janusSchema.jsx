@@ -1,6 +1,7 @@
 // Janus output schema — protocol identity & roster from @/lib/janus/protocolRegistry
 import { subdomainIds, MODE_PROFILES, PAIRS, PATTERNS } from "@/lib/janus/protocolRegistry";
 import { BLUEPRINT_SCHEMA, PIPELINE_SCHEMAS } from "@/lib/janus/blueprintPipeline";
+import { REFRESH_SCHEMAS, LIVE_REFRESH_FIELDS } from "@/lib/janus/refreshPipeline";
 // Schema, constants, validation, and normalization
 
 // What each formal emergent pattern DOES (CP-002 §5.1–5.4), given a structure it can be expressed in.
@@ -26,10 +27,13 @@ export const JANUS_SCHEMA = {
         mode: { type: "string" },
         attempted: { type: "boolean" },
         limitations: { type: "string" },
-        would_refresh: { type: "array", items: { type: "string" } }
+        would_refresh: { type: "array", items: { type: "string" } },
+        ...LIVE_REFRESH_FIELDS // what a live Refresh adds: updates, developments, challenged premises, cited evidence
       },
       required: ["mode", "attempted"]
     },
+    // The stages of a live Refresh (@/lib/janus/refreshPipeline): direction, research, leads, source check.
+    ...REFRESH_SCHEMAS,
 
     // ── CORPUS ───────────────────────────────────────────────────
     // Section I: Technical & Physical Reality (7 subdomains)
@@ -272,7 +276,7 @@ export const EXECUTION_MODES = {
 };
 
 // ── NORMALIZATION ─────────────────────────────────────────────────
-function normalizeValue(value, schema, path = "") {
+export function normalizeValue(value, schema, path = "") {
   if (schema.type === "number" && typeof value === "string" && !isNaN(value)) {
     return Number(value);
   }
@@ -299,7 +303,7 @@ function normalizeValue(value, schema, path = "") {
 }
 
 // ── VALIDATION ────────────────────────────────────────────────────
-function validateProperty(value, schema, path = "") {
+export function validateProperty(value, schema, path = "") {
   const errors = [];
 
   if (schema.type === "object") {

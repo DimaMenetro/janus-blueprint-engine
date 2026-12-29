@@ -15,7 +15,8 @@
  *  - The problem directs the research; the subdomains give it breadth. An earlier retrieval asked the same 25 questions of
  *    every problem. Here a question that is about a field in general is refused (`aboutTheFieldOnly`).
  *  - A model that searches the web still invents 3 to 13 percent of the addresses it cites. So a citation is a claim, and code
- *    settles it before anything is built on it.
+ *    settles it before anything is built on it. Code settles that the document exists and is the one named; whether it says
+ *    what was reported is weighed by the stages that read it, and is never claimed to have been checked.
  *  - Omission is the error nobody sees. So every subdomain is accounted for: found something, or found nothing strong.
  *  - A run that was asked to be current and could not be is stopped here. It is never continued on training data in silence.
  * Only a staged run with Refresh on has these stages. With Refresh off, `refresh` alone states the knowledge boundary.
@@ -27,6 +28,8 @@ export const researchKey = (domain) => `refresh:research:${domain}`;
 export const RESEARCH_KEYS = DOMAIN_ORDER.map(researchKey);
 /** The domain a research stage works for, or null. */
 export const researchDomain = (stageKey) => DOMAIN_ORDER.find(d => researchKey(d) === stageKey) || null;
+/** The stages that search the web: the four researchers and the investigator. */
+export const searchesWeb = (stageKey) => stageKey === RF.leads || !!researchDomain(stageKey);
 /** Everything before `refresh` itself, in order. */
 export const REFRESH_SUBSTAGE_KEYS = [RF.direction, ...RESEARCH_KEYS, RF.leads, RF.sources];
 export const REFRESH_STAGE_LABELS = {
@@ -42,41 +45,40 @@ const strs = { type: "array", items: str };
 const oneOf = (...values) => ({ type: "string", enum: values });
 const obj = (properties, required = []) => ({ type: "object", properties, required });
 const list = (properties, required) => ({ type: "array", items: obj(properties, required) });
-const SUBDOMAIN = oneOf(...allSubdomains().map(s => s.id));
+const byCode = (schema) => ({ ...schema, by_code: true });
+const ALL = allSubdomains().map(s => s.id);
 const SOURCE = { title: str, url: str, publisher: str, published: str, kind: oneOf("peer_reviewed", "preprint", "standard", "regulation", "official", "dataset", "report", "news", "other"), doi: str, says: str };
-const FINDING = { subdomain: SUBDOMAIN, finding: str, relation: oneOf("supports", "contradicts", "extends", "opens"), bearing: str, strength: oneOf("strong", "moderate", "weak"),
-  sources: list(SOURCE, ["title", "url", "says"]) };
-const FINDING_REQUIRED = ["subdomain", "finding", "relation", "bearing", "strength", "sources"];
-const RESEARCH = obj({
-  coverage: list({ subdomain: SUBDOMAIN, outcome: oneOf("found", "nothing_strong"), searched: strs, note: str }, ["subdomain", "outcome", "searched"]),
-  findings: list(FINDING, FINDING_REQUIRED), leads: list({ lead: str, why: str, subdomain: str }, ["lead", "why"]),
-}, ["coverage", "findings", "leads"]);
-const STANDING = oneOf("confirmed", "exists", "unconfirmed");
-const EVIDENCE = { id: str, subdomain: str, finding: str, relation: str, bearing: str, strength: str, found_by: str, about: str, tested: obj({ result: str, because: str }),
-  sources: list({ ...SOURCE, standing: STANDING, note: str, page_title: str, page_date: str }) };
+const finding = (ids, extra = {}) => list({ subdomain: oneOf(...ids), finding: str, relation: oneOf("supports", "contradicts", "extends", "opens"), bearing: str, strength: oneOf("strong", "moderate", "weak"),
+  sources: list(SOURCE, ["title", "url", "says"]), ...extra }, ["subdomain", "finding", "relation", "bearing", "strength", "sources"]);
+// Entries of an answer that could not be accepted, with the reason (refreshAcceptance). Written by code.
+const NOT_ACCEPTED = byCode(list({ part: str, entry: str, reason: str }));
 export const REFRESH_SCHEMAS = {
   [RF.direction]: obj({
     problem: str, premises: list({ id: str, premise: str, if_false: str }, ["premise", "if_false"]),
-    directions: list({ subdomain: SUBDOMAIN, bearing: str, questions: strs, would_change: str, weight: oneOf("decisive", "useful", "peripheral") }, ["subdomain", "bearing", "questions", "would_change", "weight"]),
+    directions: list({ subdomain: oneOf(...ALL), bearing: str, questions: strs, would_change: str, weight: oneOf("decisive", "useful", "peripheral") }, ["subdomain", "bearing", "questions", "would_change", "weight"]),
   }, ["problem", "premises", "directions"]),
-  ...Object.fromEntries(RESEARCH_KEYS.map(k => [k, RESEARCH])),
+  ...Object.fromEntries(DOMAIN_ORDER.map(d => [researchKey(d), obj({
+    coverage: list({ subdomain: oneOf(...subdomainIds(d)), outcome: oneOf("found", "nothing_strong"), searched: strs, note: str }, ["subdomain", "outcome", "searched"]),
+    findings: finding(subdomainIds(d)), leads: list({ lead: str, why: str, subdomain: str }, ["lead", "why"]), not_accepted: NOT_ACCEPTED,
+  }, ["coverage", "findings", "leads"])])),
   [RF.leads]: obj({
-    pursued: list({ lead: str, result: str }, ["lead", "result"]),
     tests: list({ finding: str, result: oneOf("held", "weakened", "overturned"), because: str }, ["finding", "result", "because"]),
-    findings: list({ ...FINDING, about: str }, FINDING_REQUIRED), left_open: strs,
-  }, ["pursued", "tests", "findings"]),
+    pursued: list({ lead: str, result: str }, ["lead", "result"]),
+    findings: finding(ALL, { about: str }), left_open: strs, not_accepted: NOT_ACCEPTED,
+  }, ["tests", "pursued", "findings"]),
   [RF.sources]: obj({
-    checked_at: str, evidence: list(EVIDENCE, ["id", "subdomain", "finding", "sources"]),
+    checked_at: str,
+    evidence: list({ id: str, subdomain: str, finding: str, relation: str, bearing: str, strength: str, found_by: str, about: str, tested: obj({ result: str, because: str }),
+      sources: list({ ...SOURCE, standing: oneOf("confirmed", "exists", "unconfirmed"), note: str, page_title: str, page_date: str }) }, ["id", "subdomain", "finding", "sources"]),
     excluded: list({ title: str, url: str, subdomain: str, standing: str, note: str }), lost: list({ finding: str, subdomain: str }),
-    coverage: list({ subdomain: str, outcome: str, searched: strs, note: str, evidence: strs }), left_open: strs,
-    tally: { type: "object" },
+    coverage: list({ subdomain: str, outcome: str, searched: strs, note: str, evidence: strs }), left_open: strs, tally: { type: "object" },
   }, ["checked_at", "evidence", "excluded", "coverage"]),
 };
-/** What Refresh ON adds to the `refresh` artifact (janusSchema holds the rest). `sources` is written by code. */
+/** What Refresh ON adds to the `refresh` artifact (janusSchema holds the rest). `sources`: the evidence it cites, by code. */
 export const LIVE_REFRESH_FIELDS = {
-  subdomain_updates: { type: "object", properties: Object.fromEntries(allSubdomains().map(s => [s.id, str])) },
+  subdomain_updates: { type: "object", properties: Object.fromEntries(ALL.map(id => [id, str])) },
   key_developments: strs, challenges: list({ premise: str, evidence: strs, consequence: str }, ["premise", "evidence", "consequence"]),
-  set_aside: list({ evidence: str, reason: str }, ["evidence", "reason"]),
+  set_aside: list({ evidence: str, reason: str }, ["evidence", "reason"]), sources: { by_code: true },
 };
 
 // ── Reading ────────────────────────────────────────────────────────
@@ -84,10 +86,11 @@ const arr = (v) => (Array.isArray(v) ? v : []);
 const said = (s) => typeof s === "string" && /[\p{L}\p{N}]/u.test(s);
 const norm = (s) => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 const repeated = (xs) => [...new Set(xs.filter((x, i) => xs.indexOf(x) !== i))];
+const brief = (s, n = 80) => (String(s ?? "").length > n ? `${String(s).slice(0, n)}…` : String(s ?? ""));
 const words = (s) => String(s ?? "").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [];
 const FIELD_TALK = new Set(("the and for with from into about what which how are was were does did have has any its their this that these those there new newest recent recently latest current currently emerging "
-  + "state art development developments advance advances advancement progress trend trends breakthrough breakthroughs research paper papers study studies literature publication publications framework frameworks "
-  + "standard standards update updates news field area topic domain year years most important key major significant").split(" "));
+  + "state art development developments advance advances advancement advancements progress trend trends breakthrough breakthroughs research paper papers study studies literature publication publications framework "
+  + "frameworks standard standards update updates news field area topic domain year years most important key major significant").split(" "));
 /** A question that names nothing but the field it is about: it would be asked of any problem. */
 export const aboutTheFieldOnly = (question, subdomain) => {
   const field = new Set(words(subdomainLabel(subdomain)));
@@ -101,30 +104,32 @@ export function researchRecords(inputs = {}) {
 }
 /** Everything reported as a finding, in the order the evidence is numbered. */
 const reported = (inputs) => [...researchRecords(inputs).findings, ...arr(inputs[RF.leads]?.findings).map(f => ({ by: "leads", ...f }))];
-/** The sources to open, each address once: { url, title, doi }. */
+/** One reported source: the same address under two titles is two claims, and each is checked. */
+export const sourceKey = (s) => `${s?.url || ""}\n${s?.title || ""}`;
+/** The sources to open, each claim once: { url, title, doi }. */
 export function reportedSources(inputs) {
   const all = reported(inputs).flatMap(f => arr(f.sources)).filter(s => said(s?.url));
-  return [...new Map(all.map(s => [s.url, { url: s.url, title: s.title || "", doi: s.doi || "" }])).values()];
+  return [...new Map(all.map(s => [sourceKey(s), { url: s.url, title: s.title || "", doi: s.doi || "" }])).values()];
 }
 
 /**
- * ADMISSION (code). `checks`: what the source check established about each address, by address.
- *   confirmed    the page exists and is the document that was named;   exists   it exists, and code cannot read its title;
+ * ADMISSION (code). `checks`: { url, title, standing, note, page_title, page_date } for each reported source.
+ *   confirmed    the page exists and is the document that was named;   exists   it exists, and code cannot read what it is;
  *   unconfirmed  the site refuses automated reading, or did not answer: kept, marked, and never enough by itself;
  *   missing | mismatch | unusable   thrown out, with the reason.
  * A finding that loses all its sources is lost with them. Every subdomain keeps its line, whatever became of its findings.
  */
 const ADMITTED = ["confirmed", "exists", "unconfirmed"];
 export function admitEvidence(inputs, checks, checkedAt) {
-  const known = Object.fromEntries(arr(checks).map(c => [c.url, c]));
+  const known = Object.fromEntries(arr(checks).map(c => [sourceKey(c), c]));
   const excluded = [], lost = [], kept = [];
   reported(inputs).forEach(f => {
     const sources = arr(f.sources).filter(s => {
-      const c = known[s?.url] || { standing: "unusable", note: "no address was given" };
+      const c = known[sourceKey(s)] || { standing: "unusable", note: "no address was given" };
       if (ADMITTED.includes(c.standing)) return true;
       excluded.push({ title: s?.title || "", url: s?.url || "", subdomain: f.subdomain, standing: c.standing, note: c.note || "" });
       return false;
-    }).map(s => { const c = known[s.url]; return { ...s, standing: c.standing, ...(c.note ? { note: c.note } : {}), ...(c.page_title ? { page_title: c.page_title } : {}), ...(c.page_date ? { page_date: c.page_date } : {}) }; });
+    }).map(s => { const c = known[sourceKey(s)]; return { ...s, standing: c.standing, ...(c.note ? { note: c.note } : {}), ...(c.page_title ? { page_title: c.page_title } : {}), ...(c.page_date ? { page_date: c.page_date } : {}) }; });
     if (sources.length) kept.push({ ...f, sources }); else lost.push({ finding: f.finding, subdomain: f.subdomain });
   });
   const idOf = Object.fromEntries(kept.map((f, i) => [f.nid || `leads:${i}`, `E${i + 1}`]));
@@ -144,7 +149,7 @@ export function admitEvidence(inputs, checks, checkedAt) {
 /** Whether a record rests on at least one source code found to exist. */
 export const isFirm = (e) => arr(e?.sources).some(s => s.standing === "confirmed" || s.standing === "exists");
 export const citedIn = (text) => [...new Set((String(text ?? "").match(/\bE\d+\b/g) || []))];
-const isNothing = (text) => norm(text).replace(/[."']+$/g, "").replace(/^["']+/, "") === NOTHING_STRONG;
+export const isNothing = (text) => norm(text).replace(/^["']+/, "").replace(/[."']+$/, "") === NOTHING_STRONG;
 
 /**
  * The evidence an assimilated Refresh cites, written onto it by code: with it, the artifact carries its own provenance,
@@ -157,15 +162,31 @@ export function withCitedEvidence(refresh, sources) {
 }
 
 // ── Integrity ──────────────────────────────────────────────────────
-function findingErrors(findings, allowed, where, e) {
-  arr(findings).forEach((f, i) => {
-    const at = `${where}.findings[${i}]`;
-    if (!allowed.includes(f?.subdomain)) e.push(`${at}: ${JSON.stringify(f?.subdomain ?? null)} is not one of the subdomains asked about (${allowed.join(", ")})`);
-    ["finding", "bearing"].filter(k => !said(f?.[k])).forEach(k => e.push(`${at}.${k}: missing`));
-    if (!arr(f?.sources).length) e.push(`${at}: names no source. What has no source that can be opened is not a finding: leave it out, or put it in leads`);
-    arr(f?.sources).forEach((s, j) => { if (!said(s?.title) || !/^https?:\/\/\S+$/i.test(String(s?.url ?? "").trim())) e.push(`${at}.sources[${j}]: needs the page's title and its full web address`); });
-  });
+/** The lists of a research answer, each accepted entry by entry (refreshAcceptance), and what names an entry of each. */
+export const RESEARCH_PARTS = {
+  coverage: (c) => c?.subdomain, findings: (f) => norm(f?.finding), leads: (l) => norm(l?.lead), tests: (t) => t?.finding, pursued: (p) => p?.lead,
+};
+/** What is wrong with ONE entry beyond its field types. `records`: researchRecords, for the investigator's references. */
+export function entryFaults(part, x, records) {
+  const out = [], given = records ? { finding: records.findings.map(r => r.nid), lead: records.leads.map(r => r.nid) } : { finding: [], lead: [] };
+  const known = (id, among, what) => { if (given.finding.length + given.lead.length && !among.includes(id)) out.push(`names ${JSON.stringify(id ?? null)}, which is not ${what} it was given`); };
+  if (part === "coverage") {
+    if (!arr(x?.searched).some(said)) out.push("lists no search made for it");
+    if (x?.outcome === "nothing_strong" && !said(x?.note)) out.push("says nothing strong was found, without saying what was looked for and what was missing");
+  }
+  if (part === "findings") {
+    ["finding", "bearing"].filter(k => !said(x?.[k])).forEach(k => out.push(`${k} is missing`));
+    if (!arr(x?.sources).length) out.push("names no source: what has no source that can be opened is not a finding");
+    if (arr(x?.sources).some(s => !said(s?.title) || !/^https?:\/\/\S+$/i.test(String(s?.url ?? "").trim()))) out.push("a source needs the page's title and its full web address");
+    if (said(x?.about)) known(x.about, [...given.finding, ...given.lead], "a record");
+  }
+  if (part === "leads" && !said(x?.lead)) out.push("says nothing");
+  if (part === "tests") known(x?.finding, given.finding, "a finding");
+  if (part === "pursued") known(x?.lead, given.lead, "a lead");
+  return out;
 }
+const partErrors = (a, parts, records) => parts.flatMap(part => arr(a?.[part]).flatMap((x, i) => entryFaults(part, x, records).map(f => `${part}[${i}] (${brief(RESEARCH_PARTS[part](x))}): ${f}`)));
+
 const RULES = {
   [RF.direction]: (a) => {
     const e = [], given = arr(a?.directions), by = Object.fromEntries(given.map(d => [d?.subdomain, d]));
@@ -178,21 +199,15 @@ const RULES = {
       if (!arr(d?.questions).some(said)) e.push(`${d?.subdomain}.questions empty`);
       arr(d?.questions).filter(q => said(q) && aboutTheFieldOnly(q, d.subdomain)).forEach(q => e.push(`${d.subdomain}: "${q}" asks about the field, not about this problem. Name what in the problem it is for`));
     });
-    repeated(given.flatMap(d => arr(d?.questions)).map(norm).filter(Boolean)).forEach(q => e.push(`the same question is asked of more than one subdomain ("${q.slice(0, 80)}"): each expertise asks its own`));
+    repeated(given.flatMap(d => arr(d?.questions)).map(norm).filter(Boolean)).forEach(q => e.push(`the same question is asked twice ("${brief(q)}"): each expertise asks its own`));
     return e;
   },
   [RF.leads]: (a, inputs) => {
-    const e = [], { findings, leads } = researchRecords(inputs), ids = (xs) => new Set(xs.map(x => x.nid));
-    findingErrors(a?.findings, allSubdomains().map(s => s.id), "leads", e);
-    if (!findings.length && !leads.length) return e; // the records it cites were not supplied, or the research left none
-    const F = ids(findings), L = ids(leads);
-    arr(a?.pursued).filter(p => !L.has(p?.lead)).forEach(p => e.push(`pursued names ${JSON.stringify(p?.lead ?? null)}, which is not a lead it was given`));
-    arr(a?.tests).filter(t => !F.has(t?.finding)).forEach(t => e.push(`tests names ${JSON.stringify(t?.finding ?? null)}, which is not a finding it was given`));
-    if (F.size && !arr(a?.tests).length) e.push("tests empty: put the findings that would change the answer most to the test, and say for each whether it held, was weakened or was overturned");
-    arr(a?.findings).filter(f => said(f?.about) && !F.has(f.about) && !L.has(f.about)).forEach(f => e.push(`a finding is about ${f.about}, which is not a record it was given`));
+    const records = researchRecords(inputs), e = partErrors(a, ["tests", "pursued", "findings"], records);
+    if (records.findings.length && !arr(a?.tests).length) e.push("tests empty: put the findings that would change the answer most to the test, and say for each whether it held, was weakened or was overturned");
     return e;
   },
-  [RF.sources]: (a) => (arr(a?.evidence).some(isFirm) ? [] : [`no reported source could be confirmed to exist (${a?.tally?.sources ?? 0} reported, ${a?.tally?.excluded ?? 0} thrown out). There is no evidence to read, so the run is not continued as if it were current. Re-run the research`]),
+  [RF.sources]: (a) => (arr(a?.evidence).some(isFirm) ? [] : [`no reported source could be confirmed to exist (${a?.tally?.sources ?? 0} reported, ${a?.tally?.excluded ?? 0} thrown out). There is no evidence to read, and the run is not continued as if it were current. Re-run the research`]),
   [RF.final]: (a, inputs) => {
     const e = [], records = arr(inputs?.[RF.sources]?.evidence), by = Object.fromEntries(records.map(r => [r.id, r]));
     if (!said(a?.limitations)) e.push("limitations: missing");
@@ -203,7 +218,7 @@ const RULES = {
       return ids;
     };
     const aside = new Set(arr(a?.set_aside).filter(s => said(s?.reason)).map(s => s.evidence));
-    allSubdomains().forEach(({ id }) => {
+    ALL.forEach(id => {
       const text = a?.subdomain_updates?.[id];
       if (!said(text)) { e.push(`subdomain_updates.${id}: missing. When the evidence establishes nothing strong enough, write exactly "${NOTHING_STRONG}"`); return; }
       if (isNothing(text)) {
@@ -218,21 +233,14 @@ const RULES = {
     arr(a?.challenges).forEach((c, i) => { if (!rests(arr(c?.evidence).join(" "), `challenges[${i}]`).length) e.push(`challenges[${i}]: cites no evidence`); });
     return e;
   },
-};
-RESEARCH_KEYS.forEach(key => {
-  const own = subdomainIds(researchDomain(key));
-  RULES[key] = (a) => {
+  ...Object.fromEntries(DOMAIN_ORDER.map(d => [researchKey(d), (a) => {
     const e = [], line = Object.fromEntries(arr(a?.coverage).map(c => [c?.subdomain, c])), found = new Set(arr(a?.findings).map(f => f?.subdomain));
-    own.forEach(id => {
-      const c = line[id];
-      if (!c) e.push(`coverage: ${id} is not accounted for. Say what you searched, and whether you found something strong`);
-      else if (c.outcome === "found" && !found.has(id)) e.push(`coverage ${id}: says found, but no finding is reported for it`);
-      else if (c.outcome === "nothing_strong" && !said(c.note)) e.push(`coverage ${id}: says nothing strong was found, without saying what was looked for and what was missing`);
-      if (c && !arr(c.searched).some(said)) e.push(`coverage ${id}.searched empty: list the searches you made for it`);
+    subdomainIds(d).forEach(id => {
+      if (!line[id]) e.push(`coverage: ${id} is not accounted for. Search for it, list the searches, and say whether you found something strong`);
+      else if (line[id].outcome === "found" && !found.has(id)) e.push(`coverage ${id}: says found, but no finding with a source is reported for it`);
     });
-    findingErrors(a?.findings, own, "research", e);
-    return e;
-  };
-});
+    return [...e, ...partErrors(a, ["coverage", "findings", "leads"])];
+  }])),
+};
 /** The integrity rules of a live Refresh stage; [] for a stage or a run they do not concern. */
-export const refreshIntegrity = (stageKey, output, inputs = {}, config = {}) => (stageKey === RF.final && !config?.refreshEnabled ? [] : RULES[stageKey] ? RULES[stageKey](output, inputs) : []);
+export const refreshIntegrity = (stageKey, output, inputs = {}, config = {}) => (stageKey === RF.final && !config?.refreshEnabled ? [] : RULES[stageKey] ? RULES[stageKey](output, inputs || {}) : []);

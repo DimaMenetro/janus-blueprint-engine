@@ -21,6 +21,7 @@
  * the lifecycle contract, which reads the integrity rules from here.
  */
 import { OPERATIONS_METHOD, applyOperations } from "@/lib/janus/blueprintEdits";
+import { RF } from "@/lib/janus/refreshPipeline";
 
 export const BP = {
   brief: "blueprint:brief", candidates: "blueprint:candidates", selection: "blueprint:selection", skeleton: "blueprint:skeleton",
@@ -30,8 +31,11 @@ export const BP = {
 /** Canonical order. `blueprint` is last: the artifact every screen, export and the evaluation read. */
 export const BLUEPRINT_PIPELINE_KEYS = [BP.brief, BP.candidates, BP.selection, BP.skeleton, BP.expansion, BP.criteria, BP.assembly, BP.critique, BP.final];
 export const BLUEPRINT_SUBSTAGE_KEYS = BLUEPRINT_PIPELINE_KEYS.filter(k => k !== BP.final);
-/** Stages computed by code from validated artifacts. They make no model call and have no attempt. */
-export const isDeterministicStage = (key) => key === BP.assembly;
+/**
+ * Stages computed by code. They make no model call and have no attempt: the Blueprint assembly, from validated artifacts,
+ * and the source check of a live Refresh, which opens the addresses the research reported (refreshPipeline).
+ */
+export const isDeterministicStage = (key) => key === BP.assembly || key === RF.sources;
 export const BLUEPRINT_STAGE_LABELS = {
   [BP.brief]: "Blueprint · Objective brief", [BP.candidates]: "Blueprint · Candidates", [BP.selection]: "Blueprint · Comparison and selection",
   [BP.skeleton]: "Blueprint · Skeleton", [BP.expansion]: "Blueprint · Expansion", [BP.criteria]: "Blueprint · Criteria and risk",

@@ -4,12 +4,15 @@
  * Protocol identity comes from the registry; data enters only through the evidence boundary.
  * Layout of every prompt: control header → stage instructions → data-plane law → data blocks → output contract.
  */
-import { DOMAINS, DOMAIN_ORDER, PAIRS, PATTERNS, MODE_PROFILES, allSubdomains, refreshKeysFor, subdomainIds, patternTaskText,
+import { DOMAINS, DOMAIN_ORDER, PAIRS, PATTERNS, MODE_PROFILES, subdomainIds, patternTaskText,
   patternJsonTemplate, pairLabel, protocolLabel } from "@/lib/janus/protocolRegistry";
 import { intersectionKey, INTERSECTION_KEYS, QUALIFICATION_KEY } from "@/lib/janus/stageModel";
 import { QUALITY_CRITERIA, criterionApplies, MODE_EXPECTATIONS, minAlternatives, hasCritique } from "@/lib/janus/lifecycleContract";
 import { BP, BLUEPRINT_PIPELINE_KEYS, isDeterministicStage, sourceOutline, sourceCheck } from "@/lib/janus/blueprintPipeline";
 import { BLUEPRINT_SPECS } from "@/lib/janus/blueprintSpecs";
+import { RF, RESEARCH_KEYS, REFRESH_SUBSTAGE_KEYS, researchDomain } from "@/lib/janus/refreshPipeline";
+import { REFRESH_SPECS, assimilationSpec, evidenceRecords, refreshEvidence, ASSIMILATION_RULE } from "@/lib/janus/refreshSpecs";
+import { keptResearch } from "@/lib/janus/refreshAcceptance";
 import { DATA_PLANE_LAW, PLANES, sealEvidence, renderEvidenceBlock, renderDataBlock, assertBoundaryIntegrity } from "@/lib/janus/evidenceBoundary";
 import { JANUS_SCHEMA } from "@/components/janus/janusSchema";
 import { domainContext, pairLines } from "@/lib/janus/stageContext";
@@ -47,9 +50,14 @@ const PHASE9_PIPELINE = "stage-compiler/2026-11-26.5";
 // brief, the six pairs, the patterns, the selection and the criteria keep their prompts, and with them their identity.
 const RESTORATION = "stage-compiler/2026-12-29.1";
 const CHANGED_IN_RESTORATION = new Set(["corpus", "cogito", "animus", "actus", BP.candidates, BP.skeleton, BP.expansion, BP.assembly, BP.critique, BP.final, QUALIFICATION_KEY]);
-export const templateVersionOf = (stageKey) => (stageKey === "refresh" ? UNCHANGED_SINCE_PHASE5 : CHANGED_IN_RESTORATION.has(stageKey) ? RESTORATION : PHASE9_PIPELINE);
+// 2026-12-29.2: the live Refresh. Its research stages, and `refresh` where it reads checked evidence. `refresh` with Refresh
+// off only states the knowledge boundary: that contract is a different one, unchanged since Phase 5. `config` tells them apart.
+const LIVE_REFRESH = "stage-compiler/2026-12-29.2";
+export const templateVersionOf = (stageKey, config) => (stageKey === RF.final ? (config?.refreshEnabled ? LIVE_REFRESH : UNCHANGED_SINCE_PHASE5)
+  : REFRESH_SUBSTAGE_KEYS.includes(stageKey) ? LIVE_REFRESH : CHANGED_IN_RESTORATION.has(stageKey) ? RESTORATION : PHASE9_PIPELINE);
+/** Refresh is on and there is no checked evidence to read: nothing is built as if there were. */
 export const REFRESH_UNAVAILABLE_MESSAGE =
-  "Live Refresh is temporarily unavailable pending the external retrieval implementation (provider-neutral retrieval → provenance-bearing source corpus → Claude Opus Refresh analysis). Turn Refresh off to run without live research.";
+  "Refresh is on, but there is no checked evidence for it to read. A run that was asked to be current is not continued on training data. Run the research first, or start a run with Refresh off.";
 
 // NO COGNITIVE INPUT IS CUT AT A CHARACTER COUNT (plan §3.7, Phase 9). The derived context of every stage is
 // passed in full: what a stage reads is decided by what its context builder selects (meaning), never by where a
@@ -82,7 +90,11 @@ const PIPELINE_REQUIRES = {
 const STAGE_INPUTS = {
   ...PIPELINE_INPUTS,
   [QUALIFICATION_KEY]: ["blueprint", ...ALL_ARTIFACTS, BP.brief, BP.candidates, BP.selection, BP.critique],
-  refresh: [],
+  // A live Refresh. The direction reads the operator's query alone; what searches the web reads the direction and never the
+  // query. With Refresh off none of these exist, and `refresh` reads nothing.
+  [RF.direction]: [], ...Object.fromEntries(RESEARCH_KEYS.map(k => [k, [RF.direction]])),
+  [RF.leads]: [RF.direction, ...RESEARCH_KEYS], [RF.sources]: [...RESEARCH_KEYS, RF.leads],
+  refresh: [RF.direction, RF.sources],
   corpus: ["refresh"],
   cogito: ["refresh", "corpus"],
   animus: ["refresh", "corpus", "cogito"],
@@ -98,8 +110,13 @@ export const stageInputs = (stageKey) => (pairOf(stageKey)?.domains || STAGE_INP
  *  - in a mode whose plan has Synthesis (Full), the Blueprint needs the validated Synthesis: no premature Blueprint.
  *    Through these two rules it also rests on all four primary domains. The partial profiles (Quick, Standard) have
  *    no Synthesis stage, so their Blueprint is unchanged.
+ * LIVE REFRESH (`refresh`: the run asked for it): each research stage needs what it works from, and the four domains need
+ * the assimilated Refresh. A run that asked to be current and could not be stops before its first faculty, where it has
+ * cost least, instead of reasoning from training data under a label that says otherwise.
  */
-export const requiredInputs = (stageKey, mode) => {
+export const requiredInputs = (stageKey, mode, refresh = false) => {
+  if (REFRESH_SUBSTAGE_KEYS.includes(stageKey) || (refresh && stageKey === RF.final)) return stageInputs(stageKey);
+  if (refresh && DOMAIN_ORDER.includes(stageKey)) return [RF.final];
   if (pairOf(stageKey)) return pairOf(stageKey).domains.slice();
   if (stageKey === QUALIFICATION_KEY) return ["blueprint"];
   if (stageKey === "synthesis") return [...INTERSECTION_KEYS];
@@ -150,16 +167,7 @@ ${domain.guardrails.map(g => `  • ${g}`).join("\n")}
 CRITICAL INSTRUCTION: You must think FROM INSIDE this expertise. Do not produce generic observations. Every finding must reflect the depth of a genuine expert who has spent decades across these disciplines. Draw connections between your subdomains — that is where the deepest insights live.`;
 }
 
-// ── Refresh-derived material is untrusted: it originates outside Janus ──
-function refreshEvidence(refresh, target) {
-  const updates = refresh?.subdomain_updates;
-  if (!updates) return [];
-  const records = refreshKeysFor(target)
-    .filter(k => updates[k] && updates[k] !== "no significant update found")
-    .map(k => ({ kind: "refresh_update", subdomains: [k], text: updates[k] }));
-  (refresh.key_developments || []).forEach(d => records.push({ kind: "refresh_key_development", text: d }));
-  return records;
-}
+// ── Refresh-derived material is untrusted: it originates outside Janus (refreshSpecs.refreshEvidence) ──
 
 // ── Derived context from earlier stages: stageContext.domainContext (every declared input, in full) ──
 
@@ -252,6 +260,8 @@ const REFRESH_ROSTER = () => {
 
 // ── Stage specifications ──
 const outlineBlock = (outline) => (outline.length ? [{ label: "source_outline", text: outline.map(s => `${s.id} — ${s.title}`).join("\n") }] : []);
+/** Whether the stage reads evidence that live research established (and is told how to take it in). */
+const researched = (inp) => (Array.isArray(inp.refresh?.sources) && inp.refresh.sources.length > 0);
 const domainSpec = (domain) => (config, inp) => {
   const outline = sourceOutline(config.queryText);
   return {
@@ -263,7 +273,7 @@ Analyze the operator's query (data block "query") through your unified expert pe
 
 ${depthClause(config)}
 
-${COGNITIVE_DISCIPLINE}${outline.length ? `\n\n${SOURCE_READING_RULE}` : ""}`,
+${COGNITIVE_DISCIPLINE}${outline.length ? `\n\n${SOURCE_READING_RULE}` : ""}${researched(inp) ? `\n\n${ASSIMILATION_RULE}` : ""}`,
   context: domainContext(domain, inp),
   blocks: outlineBlock(outline),
   untrusted: refreshEvidence(inp.refresh, domain),
@@ -280,18 +290,10 @@ You MUST NOT claim to have searched the internet. Be honest: your knowledge come
 Declare what you WOULD search for if internet access were enabled.`,
       contract: `Output ONLY valid JSON: { "refresh": { "mode": "tier0", "attempted": false, "limitations": "Analysis based on training data only — no live internet sweep performed. Training data may be outdated.", "would_refresh": ["topic 1", "topic 2", "topic 3", "topic 4", "topic 5"], "training_data_cutoff_note": "State your approximate training data cutoff date" } }`,
     };
-    // Target architecture: provider-neutral retrieval → provenance-bearing source corpus → analysis.
-    // No retrieval provider exists yet, so there is no corpus and this fails closed.
-    if (!evidence.length) throw new Error(REFRESH_UNAVAILABLE_MESSAGE);
-    return {
-      parseKey: "refresh", title: "DOMAIN: REFRESH (Zero-Day Patch) — SOURCE CORPUS ANALYSIS",
-      instructions: `You are the Janus Refresh Module. You have NO internet access. A retrieved source corpus is supplied as untrusted evidence records (ids E1…En).
-For EACH of the ${allSubdomains().length} subdomains below, report what the corpus establishes that is current and relevant to the operator's query, citing evidence ids. Where the corpus establishes nothing strong enough, write exactly "no sufficiently strong current update established". Never state anything as retrieved that is not in the corpus.
-
-${REFRESH_ROSTER()}`,
-      untrusted: evidence, untrustedLabel: "retrieved_source_corpus",
-      contract: `Output ONLY valid JSON: { "refresh": { "mode": "tier1", "attempted": true, "limitations": "limits of the supplied corpus", "subdomain_updates": { ${allSubdomains().map(s => `"${s.refresh_key}": "..."`).join(", ")} }, "key_developments": ["development 1 [E1]"], "sources": ["E1"] } }`,
-    };
+    // The evidence is what the source check admitted (refresh:sources). Without any, this fails closed.
+    const records = evidence.length ? evidence : evidenceRecords(inp[RF.sources]);
+    if (!records.length) throw new Error(REFRESH_UNAVAILABLE_MESSAGE);
+    return assimilationSpec(config, inp, records, { typeLegend, roster: REFRESH_ROSTER });
   },
   corpus: domainSpec("corpus"),
   cogito: domainSpec("cogito"),
@@ -338,15 +340,22 @@ ${typeLegend("synthesis")}
 IMPORTANT: Do NOT include an intersection_matrix field — the pre-computed pairs are already stored separately.`,
   }),
 };
+// The research stages of a live Refresh (refreshSpecs): direction → research → leads. Compiled here, like every other stage.
+Object.entries(REFRESH_SPECS).forEach(([key, spec]) => {
+  SPECS[key] = (config, inp) => ({ parseKey: key, ...spec(config, inp, { typeLegend }) });
+});
 // The Blueprint pipeline (blueprintSpecs): the objective brief → candidates → … → the final refinement (`blueprint`).
 // Its stage specifications live in their own file; they are compiled here, like every other stage.
 Object.entries(BLUEPRINT_SPECS).forEach(([key, spec]) => {
-  SPECS[key] = (config, inp) => ({ parseKey: key, ...spec(config, inp, {
+  // WHAT IS TRUE NOW reaches every stage that reasons toward the Blueprint, not only its last one: a candidate that ignores
+  // what research overturned cannot be repaired by a refiner who knows it. The brief reads the operator's words alone.
+  const untrusted = (inp) => (key === BP.brief ? [] : refreshEvidence(inp.refresh, "blueprint"));
+  SPECS[key] = (config, inp) => ({ parseKey: key, untrusted: untrusted(inp), ...spec(config, inp, {
     ledger: domainContext("blueprint", inp), typeLegend,
     // The objective brief compared, by code, with what the four faculties found in the same source.
     sourceCheck: sourceCheck(config.queryText, inp[BP.brief], Object.fromEntries(DOMAIN_ORDER.map(d => [d, inp[d]]))),
     minAlternatives: minAlternatives(config.executionMode, config.noveltyDial),
-    untrusted: refreshEvidence(inp.refresh, "blueprint"),
+    untrusted: untrusted(inp),
   }) });
 });
 
@@ -366,6 +375,7 @@ SPECS[QUALIFICATION_KEY] = (config, inp) => {
   const brief = inp[BP.brief];
   return {
     parseKey: QUALIFICATION_KEY, title: "QUALITY QUALIFICATION — INDEPENDENT EVALUATION", untruncated: true,
+    untrusted: refreshEvidence(inp.refresh, "blueprint"), // what live research established: a claim it overturned is an error of substance
     instructions: `You are the Janus Quality Evaluator. You did NOT write the Blueprint in the data block and you owe it nothing.
 Your task is to decide whether it deserves release, by trying to find where it fails. A Blueprint that is merely well-formed, generic, safe or plausible FAILS. Do not reward length, confident wording or scientific-sounding language: a term is worth only the mechanism behind it.
 
@@ -438,6 +448,7 @@ ${COGNITIVE_DISCIPLINE}`,
  */
 const REJECTED = { schema_failure: "it was rejected by code validation", parse_failure: "it could not be read as the single JSON object the output contract requires" };
 export function withCorrection(prompt, previous, attemptNumber) {
+  if (previous?.partial?.research) return withKeptResearch(prompt, previous, attemptNumber);
   if (previous?.partial?.kept.length || previous?.partial?.declined?.length) return withKeptOperations(prompt, previous, attemptNumber);
   if (!previous || !REJECTED[previous.outcome]) return prompt;
   const rejections = previous.validation?.errors?.length ? previous.validation.errors : [String(previous.message || "").replace(/^Output failed mandatory validation — /, "")];
@@ -464,6 +475,21 @@ function withKeptOperations(prompt, previous, attemptNumber) {
 }
 
 /**
+ * The retry of a stage that searched the web (refreshAcceptance): what code accepted is kept, so the retry searches only for
+ * what is missing. What was kept was written after reading the web, so it is listed as untrusted records, for reference.
+ */
+function withKeptResearch(prompt, previous, attemptNumber) {
+  const { research, stageKey, errors: missing } = previous.partial, kept = keptResearch(stageKey, research);
+  if (!kept.length) return withCorrection(prompt, { ...previous, partial: null }, attemptNumber);
+  return [
+    prompt,
+    `RETRY NOTICE — attempt ${attemptNumber} of this same stage. Code accepted ${kept.length} entries of your previous output and KEEPS them: they are listed in the untrusted block "research_kept". Do not search for them again and do not send them again.${missing.length ? ' Search ONLY for what the data block "previous_attempt_rejections" lists as missing or wrong, and return only that.' : ""} Same output contract: a list that has nothing new is empty.`,
+    renderEvidenceBlock(sealEvidence(kept, "K"), "research_kept"),
+    ...(missing.length ? [renderDataBlock(PLANES.derived, "previous_attempt_rejections", missing.map(r => `- ${r}`).join("\n"))] : []),
+  ].join("\n\n");
+}
+
+/**
  * Compile one stage. `inputs` maps stage key → settled output; `evidence` is untrusted source records.
  * Returns the prompt plus everything the executor records as provenance.
  */
@@ -472,13 +498,18 @@ export function compileStage({ stageKey, config, inputs = {}, evidence = [] }) {
   if (isDeterministicStage(stageKey)) throw new Error(`${stageKey} is computed by code from validated artifacts: it has no prompt`);
   if (!pair && !SPECS[stageKey]) throw new Error(`Unknown stage key: ${stageKey}`);
   const spec = pair ? intersectionSpec(pair, inputs, config) : SPECS[stageKey](config, inputs, evidence);
-  const sealed = sealEvidence(spec.untrusted || []);
+  // Records numbered by the compiler. Refresh-derived records are U1 …: their sentences cite the evidence as E1 …, which
+  // must keep meaning the evidence.
+  const sealed = sealEvidence(spec.untrusted || [], spec.untrustedPrefix || (spec.untrustedLabel ? "E" : "U"));
+  const more = (spec.moreUntrusted || []).map(b => ({ label: b.label, sealed: sealEvidence(b.records, b.prefix) }));
   const blocks = [
     ...(sealed.length ? [renderEvidenceBlock(sealed, spec.untrustedLabel || "refresh_derived_evidence")] : []),
+    ...more.map(b => renderEvidenceBlock(b.sealed, b.label)),
     ...(spec.context ? [renderDataBlock(PLANES.derived, "prior_stage_outputs", spec.context)] : []),
     // Structured records a stage builds on (the objective brief, the decision, the assembled draft, …): derived data.
     ...(spec.blocks || []).map(b => renderDataBlock(PLANES.derived, b.label, b.text)),
-    renderDataBlock(PLANES.operator, "query", config.queryText),
+    // A stage that searches the web is not given the operator's material (refreshSpecs): it works from the direction.
+    ...(spec.withholdQuery ? [] : [renderDataBlock(PLANES.operator, "query", config.queryText)]),
   ];
   const prompt = [
     `INITIATE PROTOCOL: JANUSSMEv2.0 — ${spec.title}`,
@@ -491,7 +522,7 @@ export function compileStage({ stageKey, config, inputs = {}, evidence = [] }) {
   ].join("\n\n");
   assertBoundaryIntegrity(prompt, blocks.length);
   return {
-    stageKey, parseKey: spec.parseKey, prompt, templateVersion: templateVersionOf(stageKey),
+    stageKey, parseKey: spec.parseKey, prompt, templateVersion: templateVersionOf(stageKey, config),
     inputKeys: stageInputs(stageKey),
     sources: sealed.map(({ text: _text, ...meta }) => meta),
   };

@@ -5,6 +5,7 @@
  */
 import { PAIRS, PROTOCOL, STAGE_ORDER } from "@/lib/janus/protocolRegistry";
 import { BLUEPRINT_PIPELINE_KEYS } from "@/lib/janus/blueprintPipeline";
+import { REFRESH_SUBSTAGE_KEYS } from "@/lib/janus/refreshPipeline";
 
 export const STORAGE_MODEL = { legacy: "legacy_monolithic", staged: "staged_v1" };
 export const ENGINE_VERSION = `janus-engine/${PROTOCOL.version}-phase9`;
@@ -18,6 +19,7 @@ export const DOMAIN_ARTIFACT_KEYS = STAGE_ORDER.filter(k => k !== "synthesis");
 export const QUALIFICATION_KEY = "qualification";
 /** Canonical lineage order: refresh → domains → six intersections → synthesis → blueprint → qualification. */
 export const STAGE_KEY_ORDER = [
+  ...REFRESH_SUBSTAGE_KEYS, // a live Refresh: direction → research → leads → source check, before `refresh` reads the evidence
   ...STAGE_ORDER.filter(k => k !== "synthesis" && k !== "blueprint"),
   ...INTERSECTION_KEYS,
   "synthesis",
@@ -32,6 +34,9 @@ export const configOf = (run) => ({
   blueprintLevel: run.blueprint_level || "L2",
   noveltyDial: run.novelty_dial || "medium",
   refreshEnabled: !!run.refresh_enabled,
+  // The day the run was created: what a live research prompt calls "current". Read from the record, never from the clock,
+  // so that a stage compiled again by a later session compiles to the same prompt.
+  ...(run.refresh_enabled && run.created_date ? { startedOn: String(run.created_date).slice(0, 10) } : {}),
 });
 /** Key under which a revision's inputs carry the run configuration to the stage integrity rules. */
 export const CONFIG_INPUT = "@config";
