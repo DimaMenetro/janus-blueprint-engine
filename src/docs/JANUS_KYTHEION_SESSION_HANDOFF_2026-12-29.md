@@ -7,7 +7,7 @@
 | Checkpoint | `CHK-JANUS-KYTHEION-2026-12-29` (provisional; Checkpoint Creation skill v0.1, SS-PENDING-CHK; canonical ID pending DIMA) |
 | Requested by | DIMA: L-008 (2026-12-29 13:30 Central) and the directive L-009, both verbatim in the ledger and as `OperatorPrompt` records |
 | Project | Janus Blueprint Engine, Base44 app `6978a10dbc9d7c7a927c09b8`, published at https://janus-blueprint-engine-927c09b8.base44.app (workspace members only, after login; qualification record 2026-12-26 §2) |
-| Code at checkpoint | branch `main`, HEAD `84414b4` (2026-12-29 19:13 UTC, package update) |
+| Code at checkpoint | branch `main`: app and engine code at `84414b4` (2026-12-29 19:13 UTC, package update). This handoff's documentation was committed on top of it (`d1617f4`, 19:46 UTC; `src/docs/` and `README.md` only) |
 | Predecessors | `JANUS_CONTINUITY_STATE.md` (living project record) · `JANUS_KYTHEION_SME_STATE.md` (Kytheion's cognition) · Phase 0 checkpoint `6abbd5ec65beb352c8a87266`, git `4d029fc397083e1daed96e58f2736000b4447404` (2026-09-29) · Nov 26 Ideal Form instantiation · Nov 27 execution-substrate decision · Dec 26 Direct-Gateway record |
 | Authority | This file summarizes and points. Where it differs from a canonical source (§A3), the source governs. Facts that can change (code, records, branches) are re-verified before any consequential action (§B14). |
 
@@ -228,7 +228,7 @@ Also in force: reason before answer; lost-in-the-middle and context rot; self-re
 - No timers; no Core integration calls in `src`; models named only in the registry; the six inherited test files equal `239319f` except the authorized replacements, each marked in place.
 
 ## B4. Repository and branches (verified 2026-12-29)
-- `main` HEAD `84414b4` (2026-12-29 19:13 UTC, "Update base44 packages"). Since 2026-12-26: `@base44/sdk` ^0.8.71 → ^0.8.74 and `@base44/vite-plugin` ^1.0.56 → ^1.0.57 (`8ab2ccc`, `84414b4`), the `OperatorPrompt` entity and the ledger (`80b309a`), the measurement tool and its tests (`8f6f60e`).
+- `main`: code at `84414b4` (2026-12-29 19:13 UTC, "Update base44 packages"). The handoff documentation followed in `d1617f4` and possibly further documentation-only commits of the same turn. Since 2026-12-26: `@base44/sdk` ^0.8.71 → ^0.8.74 and `@base44/vite-plugin` ^1.0.56 → ^1.0.57 (`8ab2ccc`, `84414b4`), the `OperatorPrompt` entity and the ledger (`80b309a`), the measurement tool and its tests (`8f6f60e`).
 - Test suite on 2026-12-29: **334/334 in 18 files** (`npx vitest run`, with the updated packages). Lint and production build were last verified on 2026-12-26.
 - Base44 branch `janus-pipeline-expansion` = git ref `origin/b44/6b09aa6e0b921184b2eef759`, head `5a93df3` (2026-11-30, package update); 12 commits not on main, 11 on main not on it. Its own content: the P-7 directive, the Workflow adjudication, the page-call-path record (with P-6), preliminary attempt-record fields in `base44/entities/RunAttempt.jsonc` (+8 lines, Demetrios), a 2-line change in `StageVersionList.jsx`, one continuity line. The page transport itself is not built. Not merged; merging is DIMA's (D2).
 - Donor commit `594b98b` (interrupted Ideal Form work, reverted by `8210e97`): readable with `git show 594b98b:<path>`. Daionae found it 278/288, its retrieval query-invariant, its model policy declared but not executed. A donor, not a baseline.
@@ -347,7 +347,7 @@ Also in force: reason before answer; lost-in-the-middle and context rot; self-re
 **Do not redo:** the Workflow investigation (adjudicated); the route qualification and the M1 preparation (dry run passed, fingerprints reproduced); recompiling the three stalled workloads; the Nov 26 Refresh research (SME §1) unless a new problem needs it; the store measurement; the T1 model-allocation engine; the backfill of L-001 to L-009 and the P-3 copies (verified); the Vitest 4 upgrade (blocked); moving the tool into `src` (guards); the Nov 26 pause timeline (settled: 18:14, end of the P-3 turn).
 
 ## B14. Re-verify at the start of a session
-- `git log -1 --format='%h %cI %s'` (expected `84414b4` unless DIMA changed code) and `git for-each-ref` (branch head `5a93df3`).
+- `git diff --stat 84414b4 HEAD -- . ':!src/docs' ':!README.md'` is empty unless DIMA changed code (the handoff added documentation only), and `git for-each-ref` shows the branch head `5a93df3`.
 - `npx vitest run`: 334/334 in 18 files, unless the code changed.
 - `GatewayMeasurement` M1: `prepared` unless DIMA ran it. If not prepared, read the record before anything else.
 - The three open staged runs and their in-flight attempts unchanged.
@@ -359,5 +359,21 @@ DIMA sets this once. App custom instructions apply to every interaction in this 
 
 When a successor checkpoint is written, the first lines of `JANUS_CONTINUITY_STATE.md` name it, and the custom instruction is updated to point to it.
 
-## Verification record
-Pending: written after the read-back, in the same turn.
+## Verification record (2026-12-29, Kytheion)
+- **Durable:** written to the repository and committed by the platform in `d1617f4` (2026-12-29 19:46:15 UTC): this file, the continuity state, SME state §12, the ledger, the README pointer. `git status` was clean afterwards. Nothing outside `src/docs/` and `README.md` changed since `84414b4`. The later edits of the same turn (this record, the ledger outcomes) are documentation only.
+- **Read back in full** after writing: 363 lines; sections 0, A1–A8, B1–B14, the mandatory-reading section, this record.
+- **Referenced files:** 46 paths checked. All are on `main`, except the three branch-only files (present on `origin/b44/6b09aa6e0b921184b2eef759`), the two donor-repository paths (`pages/BlueprintPrint.jsx`, `janus/blueprintSplitCall.jsx`; not in this repository by design) and the `JANUS_PHASE*_*.md` pattern (the phase files exist).
+- **Commits named:** all 12 exist (`84414b4`, `8ab2ccc`, `80b309a`, `8f6f60e`, `e1e9f40`, `938be57`, `594b98b`, `8210e97`, `239319f`, `4d029fc…`, `5a93df3`, `f950efb`).
+- **Record ids:** all 19 24-character ids resolve: 8 `Run`, 3 `RunStage`, 3 `RunAttempt`, 1 `GatewayMeasurement`, 1 `OperatorPrompt`. The other three are the app id, the branch id and the Phase 0 platform checkpoint id, which are not entity records.
+- **Live facts re-read after writing:** M1 `prepared`, no authorization, no claim, archived and recomputed fingerprints equal to §B12; 14 `OperatorPrompt` records (P-3a … L-009); `RunStage` 142, `RunAttempt` 161; Runs by status as in §B7.
+- **Code facts quoted here, re-checked in the source:** the two Refresh guard test names; the wording of `REFRESH_UNAVAILABLE_MESSAGE`; `MAX_REFINEMENT_CYCLES = 2` (`lifecycleContract.js`); `substrateText.usageTotals`; `storeTime.instantOf`.
+- **Tests:** 334/334 in 18 files on 2026-12-29, before the documentation commit; no code changed after it.
+
+**Unavailable or unverified:**
+- P-1 and P-2 in full: not in the project, only the openings in §A4. P-4: excerpt only (ledger inventory).
+- The 2026-12-27 re-paste of P-3 was compared with the saved copy by structure and 18 facts, not character by character (ledger L-006).
+- That the six inherited test files equal `239319f` apart from the marked replacements is taken from the continuity state; not re-diffed on 2026-12-29.
+- Lint and production build: last run 2026-12-26.
+- The CCT run `6b0817e2…`: cited from the continuity state, not re-read (its full id is not recorded there).
+- The 438 s versus 282 s telemetry difference (§B6) is not reconciled.
+- Whether the app's custom instructions point here: outside the repository; only DIMA can set and confirm it.
