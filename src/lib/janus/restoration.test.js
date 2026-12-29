@@ -287,7 +287,49 @@ describe("the final Blueprint of a run is made by operations", () => {
     expect(refine).toContain("│ goal: Pilot"); // the evaluated Blueprint, not the assembled draft
     expect(refine).toContain("elegance evidence");
     expect(evaluate).toContain('"before": "Do it"');
-    expect(evaluate).not.toContain('"operations"'); // the machine record is not what is judged
+    expect(evaluate).not.toContain('"operations":'); // the machine record is not what is judged
+  });
+
+  it("an operation sent again is neither refused nor applied twice, and it may name the finding it answers", async () => {
+    const more = { op: "extend", at: "steps[1].instructions", value: "Record every intervention of the operator.", why: "The stop rule needs it" };
+    h.llm.sequence.blueprint = [
+      answer([good, more]), // F1 is not answered
+      answer([{ op: "replace", at: "blueprint.goal", value: "Pilot", why: "The pilot is the deliverable" }, { ...more, finding: "F1" }]), // the same two again, one written differently, one now claimed for F1
+    ];
+    expect((await executeJanus(params("full"))).status).toBe("completed");
+    const { output } = stageOf("blueprint");
+    expect(attemptsOf("blueprint")).toHaveLength(2);
+    expect(output.steps[0].instructions.match(/Record every intervention/g)).toHaveLength(1);
+    expect(output.refinement.operations).toHaveLength(2);
+    expect(output.refinement.not_applied).toBeUndefined();
+    expect(output.refinement.dispositions).toEqual([{ finding: "F1", action: "resolved", change: "steps[1].instructions: extended" }]);
+  });
+
+  it("a finding declined once stays declined: the retry is told so and need not say it again", async () => {
+    h.llm.override["blueprint:critique"] = { ...h.pipeline["blueprint:critique"](""), findings: [1, 2].map(n => ({ ...h.pipeline["blueprint:critique"]("").findings[0], id: `F${n}` })) };
+    h.llm.sequence.blueprint = [
+      answer([], [{ finding: "F2", reason: "Step 2 names its interface already" }]), // F1 is left open, and nothing was applied
+      answer([{ op: "add", at: "steps[1].interfaces", value: ["Console API"], finding: "F1" }]),
+    ];
+    expect((await executeJanus(params("full"))).status).toBe("completed");
+    expect(promptsOf("blueprint")[1]).toContain("│ - finding F2: declined — Step 2 names its interface already");
+    expect(stageOf("blueprint").output.refinement.dispositions).toEqual([
+      { finding: "F1", action: "resolved", change: "steps[1].interfaces: added steps[1].interfaces[e1]" },
+      { finding: "F2", action: "declined", reason: "Step 2 names its interface already" },
+    ]);
+  });
+
+  it("asking for what is already so buys no call: it is recorded, and a finding it names is still unanswered", async () => {
+    const answers = { op: "add", at: "steps[1].interfaces", value: ["Console API"], finding: "F1" }, idle = { op: "set", at: "steps[1].title", value: h.pipeline["blueprint:skeleton"]("").steps[0].title, why: "It is clear" };
+    h.llm.sequence.blueprint = [answer([answers, idle])];
+    await executeJanus(params("full"));
+    expect(attemptsOf("blueprint")).toHaveLength(1);
+    expect(stageOf("blueprint").output.refinement.not_applied).toEqual([{ operation: "set steps[1].title", reason: "steps[1].title already says exactly this: nothing would change" }]);
+    h.reset();
+    h.llm.sequence.blueprint = [answer([{ ...idle, finding: "F1" }]), answer([answers])];
+    await executeJanus(params("full"));
+    expect(promptsOf("blueprint")[1]).toContain("finding F1 is not answered"); // a claim that changes nothing is not a repair
+    expect(promptsOf("blueprint")[1]).toContain("steps[1].title already says exactly this");
   });
 });
 

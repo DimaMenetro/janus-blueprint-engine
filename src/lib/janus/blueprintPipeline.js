@@ -472,12 +472,14 @@ export function planErrors(bp) {
   arr(bp?.phases).filter(p => p?.id && !phased.has(p.id)).forEach(p => e.push(`phase ${p.id} ("${p.name}") has no step`));
   return e;
 }
+/** A finding that a refinement by operations left unanswered: one sentence, at settlement and when a record is checked. */
+export const unanswered = (id) => `finding ${id} is not answered: no operation that could be applied names it, and it is not declined with a reason`;
 /** What every refinement owes the findings it was given, however it was made. */
-function findingErrors(final, findings, { changed }) {
+function findingErrors(final, findings, { changed, missing = (id) => `critique finding ${id} has no entry in refinement.dispositions` }) {
   const e = [], answered = Object.fromEntries(arr(final?.refinement?.dispositions).map(d => [d.finding, d]));
   findings.forEach(f => {
     const d = answered[f.id];
-    if (!d) e.push(`critique finding ${f.id} has no entry in refinement.dispositions`);
+    if (!d) e.push(missing(f.id));
     else if (d.action === "resolved" && !said(d.change)) e.push(`${f.id}: resolved needs "change" — what was changed, and where`);
     else if (d.action === "resolved" && changed && !arr(final?.refinement?.changes).some(c => answers(c, f.id))) e.push(`${f.id}: marked resolved, but no entry of refinement.changes cites ${f.id}: a resolution is a change that can be pointed to`);
     else if (d.action === "declined" && !said(d.reason)) e.push(`${f.id}: declined needs its reason`);
@@ -497,7 +499,7 @@ function operationErrors(final, inputs) {
     replay.refused.forEach(x => e.push(`recorded operation ${x.number} does not apply to the base: ${x.reason}`));
     if (contentText(replay.blueprint) !== contentText(final)) e.push("the Blueprint is not what its recorded operations make of its base");
   }
-  return [...e, ...planErrors(final), ...findingErrors(final, arr(inputs[BP.critique]?.findings), { changed: !!base })];
+  return [...e, ...planErrors(final), ...findingErrors(final, arr(inputs[BP.critique]?.findings), { changed: !!base, missing: unanswered })];
 }
 
 export function refinementErrors(final, inputs = {}) {

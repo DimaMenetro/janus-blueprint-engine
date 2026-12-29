@@ -438,7 +438,7 @@ ${COGNITIVE_DISCIPLINE}`,
  */
 const REJECTED = { schema_failure: "it was rejected by code validation", parse_failure: "it could not be read as the single JSON object the output contract requires" };
 export function withCorrection(prompt, previous, attemptNumber) {
-  if (previous?.partial?.kept.length) return withKeptOperations(prompt, previous, attemptNumber);
+  if (previous?.partial?.kept.length || previous?.partial?.declined?.length) return withKeptOperations(prompt, previous, attemptNumber);
   if (!previous || !REJECTED[previous.outcome]) return prompt;
   const rejections = previous.validation?.errors?.length ? previous.validation.errors : [String(previous.message || "").replace(/^Output failed mandatory validation — /, "")];
   return [
@@ -448,16 +448,17 @@ export function withCorrection(prompt, previous, attemptNumber) {
   ].join("\n\n");
 }
 /**
- * The retry of a stage that works by operations (blueprintRefinement): what code could apply is kept, so the retry asks
- * only for what is missing. It is told what was kept whatever ended the attempt before it — a call that failed in
- * between does not undo accepted work — because an operation sent twice would be refused or, worse, added twice.
+ * The retry of a stage that works by operations (blueprintRefinement): what code could accept is kept, so the retry
+ * asks only for what is missing. It is told what was kept whatever ended the attempt before it: a call that failed in
+ * between does not undo accepted work.
  */
 function withKeptOperations(prompt, previous, attemptNumber) {
-  const missing = previous.partial.errors;
+  const { kept, declined = [], changes, errors: missing } = previous.partial;
+  const lines = [...changes.map(c => `- ${c.path}: ${c.what}${c.finding ? ` (answers ${c.finding})` : ""}`), ...declined.map(d => `- finding ${d.finding}: declined — ${d.reason}`)];
   return [
     prompt,
-    `RETRY NOTICE — attempt ${attemptNumber} of this same stage. Code applied ${previous.partial.kept.length} of your operations and KEEPS them: they are listed in the data block "operations_kept". Do not send them again. Every address now means the Blueprint as it stands after them.${missing.length ? ' Send ONLY the operations (and entries of "declined") that are still needed, to correct exactly what the data block "previous_attempt_rejections" lists.' : ""} Same output contract: "operations" holds the new ones only.`,
-    renderDataBlock(PLANES.derived, "operations_kept", previous.partial.changes.map(c => `- ${c.path}: ${c.what}${c.finding ? ` (answers ${c.finding})` : ""}`).join("\n")),
+    `RETRY NOTICE — attempt ${attemptNumber} of this same stage. Code applied ${kept.length} of your operations and KEEPS them${declined.length ? ", and the findings you declined with a reason" : ""}: they are listed in the data block "operations_kept". Do not send them again. Every address now means the Blueprint as it stands after them.${missing.length ? ' Send ONLY the operations (and entries of "declined") that are still needed, to correct exactly what the data block "previous_attempt_rejections" lists.' : ""} Same output contract: "operations" holds the new ones only.`,
+    renderDataBlock(PLANES.derived, "operations_kept", lines.join("\n")),
     ...(missing.length ? [renderDataBlock(PLANES.derived, "previous_attempt_rejections", missing.map(r => `- ${r}`).join("\n"))] : []),
   ].join("\n\n");
 }

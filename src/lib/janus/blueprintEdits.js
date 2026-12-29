@@ -206,7 +206,8 @@ function named(existing, name, entry) {
 // ── The operations ─────────────────────────────────────────────────
 // Each checks everything first and writes last: an operation is applied whole or refused whole.
 const joined = (old, added) => (/\n/.test(old + added) || added.length > 160 ? `${old}\n\n${added}` : `${old} ${added}`);
-const nothing = (path) => ({ error: `${path} already says exactly this: nothing would change` });
+/** Not a mistake, only without effect: what the operation asks for is already so (`idle`). */
+const nothing = (path) => ({ error: `${path} already says exactly this: nothing would change`, idle: true });
 
 /**
  * Fields given are changed, fields not given stay. A list inside is only enlarged this way: its entries have their own
@@ -286,12 +287,13 @@ const OPS = {
     if (!given.length) return { error: `${t.path}: nothing to add` };
     for (const raw of given) {
       if (raw === "") return { error: `${t.path}: an empty entry adds nothing` };
-      if ([...held, ...staged].some(x => same(x, raw))) return { error: `${t.path} already holds this entry: nothing would change` };
+      if ([...held, ...staged].some(x => same(x, raw))) continue; // the list holds it already; the others are still added
       const { entry, error } = named([...held, ...staged], t.name, raw); // code names what the operation left unnamed
       const wrong = error || typeError(entry, t.schema.items, `a new entry of ${t.path}`) || referenceError(isObj(entry) ? entry : [entry], t.name, ctx);
       if (wrong) return { error: wrong };
       staged.push(entry);
     }
+    if (!staged.length) return { error: `${t.path} already holds this entry: nothing would change`, idle: true };
     if (!Array.isArray(t.value)) t.parent[t.key] = [];
     const labels = staged.map(x => state.push(t.parent[t.key], t.name, clone(x)));
     return { what: `added ${labels.map(l => `${t.path}[${l}]`).join(", ")}` };
@@ -382,12 +384,23 @@ function reading(raw) {
     ...(cited.length ? { findings: [...new Set(cited)] } : {}), ...(said(raw.why) ? { why: raw.why } : {}) };
 }
 
+/** A value as text that does not depend on the order its fields were written in. */
+const ordered = (v) => JSON.stringify(v ?? null, (_, x) => (isObj(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+/** Whether two operations ask for the same change, however each was written (another name for it, another form of the address). */
+export function sameOperation(a, b) {
+  const [x, y] = [a, b].map(o => { const r = reading(o); return r.error ? null : ordered([r.op, segments(r.at), r.to ? segments(r.to) : null, r.value]); });
+  return x !== null && x === y;
+}
+/** The findings an operation names, as a list. */
+export const findingsOf = (op) => arr(reading(op).findings);
+
 /**
  * Apply `operations` to `base`, in order, each on the result of those before it. A refusal never affects another
  * operation. `ctx`: { schema, handles, requirements, findings } — the Blueprint's schema and the sets of things an
  * operation may cite; a set that is not supplied is not checked (an accepted operation is replayed without them).
  * Returns { blueprint, accepted, refused, changes }: `accepted` is what must be replayed, with its exact address;
- * `changes` says, for each of them, what it did and what it replaced.
+ * `changes` says, for each of them, what it did and what it replaced; a refusal marked `idle` asked for something that
+ * is already so.
  * Pure: the same base and operations always give the same result, which is what makes the record replayable.
  */
 export function applyOperations(base, operations, ctx) {
@@ -395,14 +408,14 @@ export function applyOperations(base, operations, ctx) {
   const state = open(content), accepted = [], refused = [], changes = [];
   arr(operations).forEach((raw, i) => {
     const op = reading(raw);
-    const refuse = (reason) => { refused.push({ number: i + 1, operation: raw, reason }); };
+    const refuse = (reason, idle) => { refused.push({ number: i + 1, operation: raw, reason, ...(idle ? { idle } : {}) }); };
     if (op.error) { refuse(op.error); return; }
     const stranger = ctx.findings ? arr(op.findings).find(f => !ctx.findings.has(f)) : undefined;
     if (stranger) { refuse(`cites ${stranger}, which is not a finding it was given`); return; }
     if (!op.findings && !op.why) { refuse('needs the finding it answers, or its reason in "why"'); return; }
     const t = locate(state, ctx.schema, op.at);
     const done = t.error ? t : OPS[op.op](state, t, op, ctx);
-    if (done.error) { refuse(done.error); return; }
+    if (done.error) { refuse(done.error, done.idle); return; }
     accepted.push({ ...op, at: t.path });
     changes.push({ path: t.path, what: done.what, ...(op.findings ? { finding: op.findings.join(", ") } : {}), ...(op.why ? { reason: op.why } : {}),
       ...(done.before ? { before: done.before } : {}), ...(done.removal ? { removal: true } : {}) });
