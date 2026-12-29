@@ -34,6 +34,7 @@ Established 2026-12-27 at DIMA's instruction (entry L-004).
 | L-008 | 2026-12-29 13:30 | Create a continuity document a new session must read first; DIMA starts a new session | below | `6b340acdbd26a856638a0188` |
 | L-009 | 2026-12-29 (13:31, approx.) | OPERATOR DIRECTIVE — continuity recovery and session handoff | below | `6b340baee03e96a98f315719` |
 | L-010 | 2026-12-29 15:23 | OPERATOR DIRECTIVE — Phase 9 architectural restoration and advancement; P-1 and P-2 attached; new session, branch `restoration-plan-update` | below | `6b342520e6ce655fc2643d99` |
+| L-011 | 2026-12-29 16:32 | "Continue" | below | (record id under the entry's outcome) |
 
 ## Operator prompts before this ledger (inventory, 2026-12-27)
 The sources DIMA's 2026-12-26 directive names as governing, and where their exact words live.
@@ -305,4 +306,15 @@ Proceed as Janus-Kytheion.
 ~~~
 <!-- VERBATIM L-010 END -->
 
-**Turn outcome (L-010):** (to be filled in as the last action of the 15:23 turn)
+**Turn outcome (L-010):** Filled in by the next turn (L-011) from the saved version `89a779a` and that turn's closing report; the 15:23 turn ended normally, with a report, but without writing this line. Recovered the checkpoint. Saved P-1 and P-2 byte for byte (files and records). Refresh ON for Kytheion's own SME state (SME §13); the count recorded there, 42 searches, was wrong: it was 39, corrected in place. Built on the branch: refinement by operations (`blueprintEdits.js`, `blueprintRefinement.js`), source readings and the brief-against-readings check, the stated search before candidates, step dependence, recommendations carried by substeps, the evaluator's own census with quotes code looks up (`quotes.js`). The 334 existing tests passed on the new engine after one template-identity assertion was updated under rule II.4. New `restoration.test.js`: 29 of 31 passed; two failures left open and reported. Not started: the obligation reconciliation in the plan, screens, exports, print, attachments, diagnostics, live Refresh. No paid call, M1 untouched, nothing published.
+
+### L-011 — 2026-12-29 16:32 Central
+Same session and branch as L-010 (`restoration-plan-update`). Recorded at receipt, as the first write of the turn, after the mandatory session reading.
+
+<!-- VERBATIM L-011 BEGIN -->
+~~~text
+Continue
+~~~
+<!-- VERBATIM L-011 END -->
+
+**Turn outcome (L-011):** (to be filled in as the last action of the 16:32 turn)
