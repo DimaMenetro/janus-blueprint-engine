@@ -2,9 +2,9 @@
 ## Final-Form Architecture & Implementation Plan
 ### CP-002-O-D-JNP v2.0 Ideal Form Reconstruction + Post-6-Month Salvage
 
-**Version:** 1.2  
+**Version:** 1.2, amended in place 2026-12-29 (what changed: §0.5; where every obligation stands: §32)  
 **Date:** 2026-09-29  
-**Status:** Planning / Alignment Document - NOT implementation authorization  
+**Status:** Governing plan. DIMA authorized it end to end; the operator gates of §0.4 and §28 stand  
 **Project:** Project Opus: Cephalonic Genesis  
 **Application:** Janus Blueprint Engine  
 **Operator:** DIMA  
@@ -70,6 +70,19 @@ Every released Janus Blueprint, including Quick outputs, must clear a universal 
 Quick, Standard, and Full differ in breadth, research depth, synthesis depth, and implementation detail. They do **not** differ in basic intellectual seriousness.
 
 **Operator-control invariant:** A recommendation, discovered defect, proposed next step, protocol-derived action, or implementation opportunity is not authorization. Only explicit DIMA instruction promotes analysis into execution.
+
+## 0.5 Amendments in force (2026-12-29)
+
+DIMA's directives of 2026-11-26 (P-1, P-2, P-3 with the Hybrid Model amendment), 2026-11-27, 2026-12-26 and 2026-12-29 changed parts of this plan. Each is corrected where it stands and marked *Amended*. In short:
+
+| Topic | Now governing | Where |
+|---|---|---|
+| Models | Explicit allocation by cognitive role: Sonnet is the substrate, Opus holds consequential reasoning. Fixed per stage revision, recorded per call. Only Gemini 3.1 is prohibited | §16 |
+| Transport | The AI Gateway, called by one backend function. It reports the model that answered; `InvokeLLM` does not and is not used | §10.3, §16 |
+| Refresh | A complete live capability: direction, research, source check by code, assimilation | §5.7, §13.3 |
+| Blueprint | A durable pipeline whose last stage changes the draft by operations that code applies | §15.4 |
+| Orchestration | Workflows are not a path for the long model calls. The transport is an open question gated by M1 | §18.2, §19 |
+| No decomposition to fit a time limit | A cognitive stage is split only on cognitive merit | §15.4 |
 
 ---
 
@@ -417,6 +430,8 @@ With Refresh ON:
 - relevant findings are routed into the corresponding downstream domain contexts;
 - source limitations remain visible.
 
+*Amended 2026-12-29:* the operator's problem directs the research; the subdomains give its breadth (P-3 §XII, §XV). The same subdomain asks different questions of different problems. Refresh must be able to find what the operator did not know to ask, and to contradict a premise. Architecture: §13.3.
+
 ---
 
 # 6. Merged 25-Subdomain Refresh - Implementation Consequences
@@ -573,7 +588,7 @@ These are implementation-level non-negotiables.
 7. **Retries follow settled failures only.**
 8. **No duplicate paid attempt while a previous provider request may still be live.**
 9. **Server-owned execution is the production target; browser ownership is transitional.**
-10. **Model authority is explicit and auditable.** No hidden Gemini/Sonnet override.
+10. **Model authority is explicit and auditable.** *Amended:* every stage revision records the model it is fixed to and every call records the model that answered. No hidden substitution of any kind (§16).
 11. **Post-six-month work is salvaged by dependency on bad assumptions, not by date.**
 12. **Operator scope supersedes protocol initiative.**
 13. **Untrusted external content cannot become control-plane instruction.**
@@ -851,10 +866,11 @@ Potential stage keys:
 - `intersection:cogito_x_actus`
 - `intersection:animus_x_actus`
 - `synthesis`
-- `blueprint:skeleton`
-- `blueprint:expansion:*` when empirically justified
-- `blueprint:criteria`
-- `blueprint`
+- `blueprint:brief`, `blueprint:candidates`, `blueprint:selection`, `blueprint:skeleton`, `blueprint:expansion`, `blueprint:criteria`, `blueprint:assembly` (code), `blueprint:critique`, `blueprint`
+- `qualification`
+- with Refresh ON, before `refresh`: `refresh:direction`, `refresh:research:<domain>` (four), `refresh:leads`, `refresh:sources` (code)
+
+*Amended 2026-12-29 to the keys in use.*
 
 ## 10.3 `RunAttempt`
 
@@ -873,6 +889,8 @@ Execution telemetry only:
 - operator cancellation metadata.
 
 Elapsed time is telemetry only.
+
+*Amended:* the Gateway reports the answering model, the finish reason and the usage of each call; all are recorded (observed live 2026-11-27). Identity is verified only when tier and version both match. A finish reason of `length` is `output_truncated`: settled after one call, never bought again unchanged.
 
 ## 10.4 Legacy Adapter
 
@@ -1002,6 +1020,18 @@ Each Refresh update should record where feasible:
 - limitation note;
 - downstream domains receiving the update.
 
+## 13.3 The live path (*added 2026-12-29*)
+
+`direction → research (one call per domain) → leads → source check → assimilation → the four domains`
+
+1. **Direction.** The strongest comprehension model reads the operator's material and says, for each of the 25 subdomains, how it bears on this problem, what to ask, and what finding would change the answer. It also names the premises the answer rests on. A question that asks about the field in general is refused by code.
+2. **Research.** One internet-enabled call per domain answers its subdomains' questions. It must account for each subdomain: found something, or found nothing strong. It works from the direction and does not receive the operator's material, because a searching model discloses what it searches for.
+3. **Leads.** One further call pursues what the four found and could not settle, and looks for the strongest evidence against the findings that matter most.
+4. **Source check.** Code opens every reported address. A page that does not exist, or is a different document, is thrown out. One that refuses automated reading is kept as unconfirmed and cannot support an update alone.
+5. **Assimilation.** One stage reads the surviving evidence and writes the 25 updates, the most consequential developments and the premises they contradict, each citing evidence that code can find.
+
+Every research call is an ordinary stage: one attempt is one paid call, recorded by the server, bounded in retries, never bought twice, resumed from where it stopped. If research yields nothing that survives, the run stops before the domains: a run asked to be current is never silently built on training data. Retrieved text stays in the untrusted plane to the end.
+
 ---
 
 # 14. Synthesis Final Form
@@ -1085,6 +1115,15 @@ Each successful substage persists before the next begins.
 
 Expansion batching is selected from measured output size/quality/cost, not preselected timer budgets.
 
+*Amended 2026-12-29, as built:*
+
+- The pipeline starts with an **objective brief**: the operator's requirements under ids, every section of their material accounted for. The four domains read the same sections independently, and code shows every later stage what the brief set aside and a domain found important.
+- **Candidates** come out of a stated search: more ideas than candidates, from distinct vantage points, each with an honest likelihood.
+- A step says what it takes from each finding it cites and what would change without it. A substep names the recommendation it carries out.
+- **Final Refinement** never rewrites the document. The model states operations (set, extend, add, remove, move, merge) and code applies them, so what is not addressed cannot change. Accepted operations survive retries and interruptions.
+- **Quality Qualification** makes its own census of the operator's query and quotes the words each verdict rests on; code looks the quotes up. A failed Blueprint gets at most two refinement cycles, then its limitations are reported.
+- Splitting Expansion per step (T2b) is DIMA's decision, on cognitive merit alone.
+
 ## 15.5 Novelty Dial Semantics
 
 The Novelty Dial changes the search strategy, not the seriousness of the output.
@@ -1131,17 +1170,20 @@ Final Form does not graduate merely because its architecture is cleaner. It must
 
 # 16. Model Policy
 
+*Amended 2026-11-26 by the Hybrid Operational Model amendment (P-3). The first version of this section inherited one app-wide Opus setting; the Master Vision benchmark showed that setting answered with a fast, low-cost model.*
+
 ## 16.1 Operator Requirement
 
-DIMA has configured the Base44 app/model setting to Claude Opus.
+Claude Sonnet is the general substrate. Claude Opus is reserved for consequential reasoning. Both in the strongest version the runtime really supports.
 
 ## 16.2 Final Policy
 
-- no hidden Gemini fallback;
-- no hidden Sonnet override;
-- default execution inherits the explicitly approved app/operator model policy;
-- effective model/provider captured in telemetry when available;
-- future per-stage model policies require explicit operator approval.
+- the unit of allocation is the cognitive role, not the stage name; the operator can change any role before a run;
+- default (Hybrid): Opus for objective comprehension, the six intersections, the Nexus patterns, candidates, selection, skeleton, critique, refinement and qualification; Sonnet for the four domains, expansion, criteria and Refresh assimilation; an internet-enabled model for Refresh research;
+- a run fixes its allocation when it starts; a revision fixes its model when it is created; Resume, retry and recovery cannot change it;
+- the requested and the answering model are recorded for every call; a substituted model blocks completion, and a substituted evaluator's verdicts are not accepted;
+- only Gemini 3.1 is prohibited;
+- no hidden fallback, no automatic downgrade.
 
 ## 16.3 Verification Order
 
@@ -1196,6 +1238,8 @@ The browser becomes:
 
 Browser disappearance must not determine execution completion.
 
+*Amended 2026-12-26:* who schedules a stage and where its model call runs are two separate questions. A backend function request ends at five minutes, and so does every workflow step. Cogito on the allocated model did not settle inside that. The Gateway's own limit is unknown; measurement **M1** (prepared, one paid call, DIMA's to authorize) answers it. A successful M1 shows a transport is possible. It is not an execution architecture: ownership, cancellation, recovery, provenance and the prevention of duplicate paid calls must be built on it. That work belongs to the branch `janus-pipeline-expansion`.
+
 ## 18.3 One Engine, Multiple Adapters
 
 Browser and server adapters call the same canonical stage engine.
@@ -1213,6 +1257,8 @@ Never duplicate:
 ---
 
 # 19. Base44 Workflow Proof
+
+*Amended 2026-11-27:* Workflows are ruled out for the long model calls (documented five-minute limit per step; adjudication on branch `janus-pipeline-expansion`). They remain the first candidate for scheduling calls that fit, and for independence from the operator's device.
 
 Base44 Workflows is the preferred first durable-orchestration candidate, not an assumption.
 
@@ -1613,6 +1659,15 @@ All phases operate under the Frontend / Backend Coequality invariant.
 Where a phase changes user-visible truth, that phase must include corresponding UI/data-binding work and visual regression evidence before its exit criteria are satisfied.
 
 The sequence below is therefore not “backend first, UI later.” Phase 12 is the final product-convergence and donor-restoration tranche after frontend responsibilities have already been carried throughout earlier phases.
+
+## 24.1 Phase status (2026-12-29)
+
+| Phase | State | Record |
+|---|---|---|
+| 0–8 | Closed | `JANUS_PHASE0…` to `JANUS_PHASE8…` in this folder |
+| 9 | **Open.** Obligations one by one in §32 | `JANUS_PHASE9_BLUEPRINT_COGNITION_2026-11-26.md`, continuity state |
+| 10 | Not started; DIMA's gate | §19 as amended |
+| 11–17 | Not started | — |
 
 
 # Phase 0 - Freeze, Audit, and Evidence Capture
@@ -2276,6 +2331,97 @@ The strongest historical Janus outputs are quality references, not nostalgia; Fi
 CP-002 Ideal Form is the governing cognitive specification.
 
 DIMA remains the execution authority.
+
+---
+
+# 32. Phase 9 Obligation Reconciliation
+
+Each obligation of DIMA's directives against the code and its evidence. First written 2026-12-29 (L-010 item 1); kept current with the work.
+
+**Standing:** **Verified** = built, and tests hold it. **Live** = also observed in real calls. **Partial** = the missing part is named. **Outstanding** = not built. **DIMA** = waits for his authorization or decision.
+Tests run on an in-memory stand-in with a scripted model. They show that the mechanism holds, never that the thinking is good. No allocated model has yet run past Corpus, so no row claims intellectual quality.
+
+Sources: P-1 (Execution), P-2 (Consolidated), P-3 (Ideal Form + amendment), L-001 (Direct Gateway), L-010 (Restoration).
+
+### A. Understanding the objective
+| # | Obligation | Source | Standing | Evidence |
+|---|---|---|---|---|
+| A1 | The complete objective: stated requirements, implied necessities, relationships, end state, and the narrower readings that would not satisfy it | P-1 V.C, P-2 §5 | Verified | `blueprint:brief`; every section of the material accounted for (`sourceOutline`) |
+| A2 | An omission is caught before it spreads | P-1 V.C, P-2 §5 | Verified | four independent `source_reading`s; `sourceCheck` is shown to candidates, skeleton, critique and refinement; `restoration.test.js` |
+| A3 | No intermediate form redefines the objective; the original stays available | P-1 V.C, P-2 §5 | Verified | every reasoning stage reads the query in full; the objective cannot be edited by an operation |
+| A4 | Qualification recognises a narrowed objective | P-3 §X | Verified | the evaluator's own census and quotes; the generator's requirement list is not shown to it |
+
+### B. Faculties and Nexus
+| # | Obligation | Source | Standing | Evidence |
+|---|---|---|---|---|
+| B1 | 25 subdomains with their objectives, principles and functional models, reasoned from inside | P-1 II, P-2 §4 | Verified | `protocolRegistry.js`, `smeIdentity` |
+| B2 | Faculties that invent, not only police: mechanisms, formal models, hypotheses, leaps, moral reasoning, branches | P-1 II, P-2 §4 | Verified | the four domain contracts |
+| B3 | Depth follows the problem, never a count | P-1 V.E, P-2 §4 | Verified | `depthClause`. One count exists on purpose: a candidate search lists twice as many ideas as it keeps |
+| B4 | Upstream cognition is inherited in full, pair mechanisms included | P-2 §3, §5 | Verified | `stageContext.js` |
+| B5 | Six intersections and four working patterns, each with a consequence | P-1 V.D, P-2 §6 | Verified | pair and pattern contracts, `finalSynthesisErrors` |
+| B6 | Novelty changes the search, upstream too | P-2 §7, P-3 §X | Verified | `NOVELTY_SEARCH` in the domains and pairs; the landscape rule at high novelty |
+| B7 | Live, query-specific Refresh across all 25 subdomains | P-3 §XV, L-010 4 | Outstanding | §13.3 is the architecture |
+
+### C. Candidates to Blueprint
+| # | Obligation | Source | Standing | Evidence |
+|---|---|---|---|---|
+| C1 | Materially different, serious candidates | P-1 IX, P-3 §X | Verified | stated search, one origin per candidate; whether they differ in substance is for the comparison and the evaluator |
+| C2 | Adversarial comparison; selection, combination or higher-order synthesis; the favourite attacked | P-2 §7 | Verified | `blueprint:selection` |
+| C3 | L3 depth a builder can build from | P-1 V.E, P-2 §7 | Verified | `specifications`, protected through assembly and refinement |
+| C4 | Trace means dependence | P-3 §X | Partial | engine done (`dependence`); not shown on screen, in exports or print |
+| C5 | Actus and Blueprint joined both ways | P-1 V.H, P-2 §12 | Partial | engine done (dispositions down, `carries` back); the way back is not on screen or in exports |
+
+### D. Refinement and qualification
+| # | Obligation | Source | Standing | Evidence |
+|---|---|---|---|---|
+| D1 | Refinement improves without losing substance, large changes included | P-1 V.A, P-2 §8, P-3 §IX | Verified | `blueprintEdits.js`; the record replays to the same Blueprint |
+| D2 | One addressing scheme; field types stated from the schema | P-3 §IX | Verified | `renderAddressed`, `typeLegend` |
+| D3 | A claimed repair must be a real one | P-2 §8, P-3 §IX | Verified | changes, dispositions and scope changes are computed |
+| D4 | Accepted work survives a retry and a lost session | P-3 §IX | Verified | kept operations and declined findings, rebuilt from the recorded answers |
+| D5 | Confidence recomputed after every transformation | P-1 V.B, P-2 §8 | Verified | `withConfidence`, `stepConfidenceErrors` |
+| D6 | Bounded refinement cycles, then limitations reported | P-1 V.F, P-2 §9 | Verified | `MAX_REFINEMENT_CYCLES` = 2 |
+| D7 | Every criterion of the Constitution | P-1 V.F | Partial | 13 of 14 apply. Historical no-regression needs a benchmark reference (Phase 15) |
+| D8 | A verdict belongs to the exact revision it judged | L-001 III | Verified | lineage and staleness rules |
+
+### E. Models and execution
+| # | Obligation | Source | Standing | Evidence |
+|---|---|---|---|---|
+| E1 | Hybrid allocation: explicit, inspectable, fixed per revision, chosen on the Prompt page | P-3 amendment, §XVII | Live | runs of 2026-11-27 |
+| E2 | Effective model recorded; substitution visible and blocking | P-3 §XIV | Live | `RunAttempt.model_call`, `modelEvidence` |
+| E3 | Diagnostics show configured and effective models | P-3 §XVII, L-010 4 | Outstanding | `substrateText.usageTotals` is ready |
+| E4 | Phase 4 to 8 guarantees intact | P-3 §XVIII | Verified | inherited suites |
+| E5 | Long calls complete without cutting cognition | L-001, L-010 2 | DIMA | M1; then the parallel branch |
+| E6 | Durable, device-independent orchestration | plan Phases 10–11 | DIMA | not started |
+
+### F. Product
+| # | Obligation | Source | Standing | Evidence |
+|---|---|---|---|---|
+| F1 | Attach and take in large documents, keeping structure and provenance | P-3 §XVII, L-010 4 | Outstanding | — |
+| F2 | A prompt editor for long material: expand, edit, read, preview | P-3 §XVII | Outstanding | a plain text box today |
+| F3 | BlueprintPrint, print and PDF | P-1 V.H, P-2 §12 | Outstanding | donor: `BlueprintPrint` + `blueprint-vis` |
+| F4 | Visualization of the substance | P-2 §12 | Outstanding | donor: `DependencyFlowGraph`, `RiskTopology`, `IOHubDiagram` |
+| F5 | Exports with qualification, refinement, release and limitations | P-1 V.H, P-2 §12 | Partial | the reasoning record is exported; these are not |
+| F6 | Density, fluid typography, responsive composition | P-1 V.H, P-2 §12 | Partial | fixed one-column layouts today |
+| F7 | Visual verification across device sizes | P-1 V.H, plan §21.8 | Outstanding | — |
+
+### G. Completion
+| # | Obligation | Source | Standing | Evidence |
+|---|---|---|---|---|
+| G1 | The engine meets or exceeds the strongest historical outputs | P-1 VI, P-2 §13, P-3 §XX | DIMA | needs paid runs, which need E5 |
+| G2 | Representative problem classes, Master Vision included | P-2 §13, L-010 5 | DIMA | benchmark `6b0868e3…`; floors `69c6c604…`, `69e04435…` |
+
+### Phase 9 exit tests
+| Exit test | Standing |
+|---|---|
+| No content lost to runtime timing | Verified |
+| Candidates materially distinct | Mechanism verified; judgment needs a live run |
+| Rationale traceable | Verified |
+| Self-critique detects seeded weaknesses | Not shown: a scripted model cannot show it |
+| Refinement does not silently reduce scope or novelty | Verified |
+| Blueprint survives interruption at sub-stage boundaries | Verified |
+| Quick concise but not generic; Standard with real tradeoffs; Full with emergence | Needs live runs |
+| Visual regression across viewports | Outstanding |
+| Output clears the quality gate | Needs live runs |
 
 ---
 

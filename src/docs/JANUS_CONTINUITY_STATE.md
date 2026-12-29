@@ -228,7 +228,14 @@ Keep this list exact. Session start: ledger L-009 matched its record; P-1 and P-
   - An operation that asks for what is already so (`idle`) buys no call of its own; it is recorded.
   - The other failure was the test's own: `"operations"` also matches the value of `refinement.method`.
 - **Parallel session:** `janus-pipeline-expansion` is live again since 2026-12-29 15:46 Central under its own directive (record `OperatorPrompt` JPE-001, `6b342aec1b567fdbaae625e0`; the file is on that branch). It owns the execution transport and must not duplicate this restoration. This branch leaves the call path, durable orchestration and ownership to it.
-- [ ] plan updated in place with the obligation reconciliation · [ ] screens for the new parts · [ ] exports · [ ] print · [ ] attachments and large documents · [ ] Diagnostics model panel · [ ] live Refresh (T4)
+- [x] **Plan amended in place (L-011):** §0.5 lists the amendments, §13.3 is the live Refresh architecture, §24.1 the phase status, **§32 every directive obligation with its standing and evidence**. Update §32 as work lands; it is the audit DIMA asked for in L-005 and L-010 item 1.
+- **T4 design decisions (2026-12-29), before building it:**
+  - Stage keys with Refresh ON: `refresh:direction` → `refresh:research:<domain>` ×4 → `refresh:leads` → `refresh:sources` (code) → `refresh`. Only a staged run with Refresh ON has them, so every other run's plan is unchanged.
+  - Research goes through `invokeJanusStage` like any stage. The web option is attached by the server when the revision's recorded role is `research`, never because a request or a prompt asks. Basis: DIMA's probes (`web_search_options: {}` accepted; the Gateway docs do not describe it). `InvokeLLM` with web context is the documented path but reports no model.
+  - The researcher gets the direction, not the operator's query (disclosure, focus, cost).
+  - Source check: a free backend function that opens each address. Standings: confirmed, exists, unconfirmed (refuses or does not answer), mismatch, missing. The last two are excluded. An update may not rest on unconfirmed evidence alone.
+  - Refresh ON and Refresh failed: the domains do not start. Cheap, and never silently out of date.
+- [ ] plan statuses of what is still open below · [ ] screens for the new parts · [ ] exports · [ ] print · [ ] attachments and large documents · [ ] Diagnostics model panel · [ ] live Refresh (T4)
 
 ## Next action
 First: M1 (CURRENT FRONTIER at the top of this file). Then continue the boundary list above in order.
