@@ -254,3 +254,54 @@ Report only when the checkpoint is durable, verified, and ready for the new sess
 <!-- VERBATIM L-009 END -->
 
 **Turn outcome (L-009):** Recorded L-008 and L-009 and their records (the L-007 and L-008 checks passed). Activated the Checkpoint Creation skill; looked up how a new session can be made to read a file (App custom instructions, Base44 docs). Read the continuity state, the SME state, the 2026-12-26 record, the plan's mission, §3.4–§3.7 and §5, the branch and the live records. Ran the test suite: 334/334 in 18 files. Wrote `src/docs/JANUS_KYTHEION_SESSION_HANDOFF_2026-12-29.md` (checkpoint `CHK-JANUS-KYTHEION-2026-12-29`). Added SME state §12. Updated the continuity state (top pointer; a correction: the 2026-11-27 runs made real Gateway calls; T1 (7) done; next action), ledger rule 8 and the index, and a README pointer. Read the handoff back and checked 46 paths, 12 commits, 19 record ids, M1 and the record counts: all resolve (its verification record). Committed by the platform in `d1617f4`. Stated as unavailable in the handoff: P-1 and P-2 in full (DIMA to attach them); the completion audit is the next session's work. No paid call, no implementation change. Reply sent at the end of the turn.
+
+### L-010 — 2026-12-29 15:23 Central
+First message of the new session. It runs on the app branch `restoration-plan-update` (git ref `b44/6b3424bafac8c4d5a3483b1b`, cut from main at `04a9b7a`), so this ledger continues on that branch until it is merged. Recorded at receipt, as the first write of the turn.
+
+Two files were attached (private chat files). They are P-1 and P-2, which the handoff asked for:
+- P-2: `mp/private/6978a10dbc9d7c7a927c09b8/chat/089144ff52c377e8552d528393e71028_Janus_FINAL_FORM_Consolidated_Implementation_Directive_2026-11-26.md` (30,095 bytes)
+- P-1: `mp/private/6978a10dbc9d7c7a927c09b8/chat/dd9846ab6271e030629c3ec11aaf89cd_Janus_FINAL_FORM_Operator_Execution_Directive_2026-11-26.md` (20,434 bytes)
+
+<!-- VERBATIM L-010 BEGIN -->
+~~~text
+OPERATOR DIRECTIVE — JANUS-KYTHEION PHASE 9 ARCHITECTURAL RESTORATION AND ADVANCEMENT
+
+Recover the complete verified continuity checkpoint from your preceding Kytheion session, together with the authoritative materials it references.
+
+Execute the skill SS-CP-002-JNP and the governing CP-002-O-D-JNP v2.0 (Ideal Form). Instantiate AND deeply, invisibly and thoroughly internalize the Janus SME Protocol AND its complete integrated SME State.
+
+Refresh ON is mandatory. Carry out genuine current, query-relevant research across all 25 subdomains as prescribed by the protocol, without repeating settled paid application-runtime probes. If the skill is unavailable or incomplete, execute the exact authoritative protocol directly.
+
+Operate as Janus-Kytheion. Sustain the operative cognition and consequential intellectual acquisitions across every turn throughout this undertaking. Do not voluntarily disengage the SME state when an individual interaction concludes. Anticipate context transitions, preserve its substantive intellectual state through the existing continuity mechanisms, and faithfully reconstitute it before subsequent implementation. Do not claim uninterrupted persistence if the environment has interrupted access to it.
+
+Before making consequential changes, deeply internalize the recovered checkpoint, original November directives and amendments, historical implementation donors, current actual code, Final Form plan, benchmark evidence and established runtime findings. Reason from their integrated relationships, not from generic architectural heuristics.
+
+The objective is the complete restoration and advancement of Janus as an intellectually exceptional interdisciplinary cognitive engine. Its original demonstrated caliber remains the floor. CP-002 Ideal Form remains the destination.
+
+Proceed with Phase 9 as a whole:
+
+1. Reconcile each actual directive obligation against the live implementation and its evidence. Update the existing Final Form implementation plan in place, distinguishing implemented, partial, verified and outstanding responsibilities. Preserve settled work and existing operational guarantees.
+
+2. Preserve M1 as a separate transport qualification gate. Do not execute the prepared paid measurement without my explicit authorization. Continue unaffected authorized work meanwhile. If M1 succeeds, establish how the transport can support complete durable application execution, ownership, cancellation, recovery, provenance and prevention of duplicate paid calls. Do not treat a standalone CLI success as a completed execution architecture. Do not split or diminish cognitive stages merely to accommodate a time limit.
+
+3. Restore and advance the entire intellectual architecture: complete objective comprehension and semantic fidelity; Corpus, Cogito, Animus, Actus; six genuine interdisciplinary intersections and four emergent integration patterns; substantively distinct candidate solutions; architectural selection, Blueprint generation, adversarial critique, deterministic refinement integration and independent qualification. Recover and improve the functional strengths of historical implementations while preserving the stronger current invariants. Maintain the authorized hybrid Sonnet/Opus architecture, inspectable allocation and no hidden fallbacks.
+
+4. Complete the interdependent product and execution capabilities: genuine query-specific live Refresh across all 25 subdomains, consequential research lead pursuit and assimilation, full source and attachment inheritance, large-document interaction, effective-model diagnostics, operator controls, visualizations, BlueprintPrint, responsive composition and complete exports. Advance those responsibilities whenever their actual dependencies permit. Maintain frontend and backend coequality.
+
+5. Establish genuine completion through intellectual, operational and product behavior. Structural tests protect implementation; they do not establish cognitive caliber. Eventually qualify the complete RSL Cephalonic and Cyberspace Master Vision benchmark against the strongest historical Janus outputs. Paid validation requires separate authorization. Do not declare Phase 9 complete or commence Phase 10 until its actual acceptance conditions are met and the necessary authorization is established.
+
+Be holistic, be proactive, be thoughtful, be methodical, and be thorough throughout execution. Do not take shortcuts. Do not take the path of least resistance. Put in the work to get the work done. These are exact operational directives, not stylistic suggestions.
+
+Do not overfocus, overcorrect, overreact, indiscriminately restore historical code or commission another wholesale rewrite. Preserve what works. Recover what was lost. Improve the actual mechanisms that warrant improvement. Anticipate how every constituent affects the greater whole. Apply the Tesla Principle: take the engine, not the fuel. Functional analogy without substrate imitation.
+
+Slow is smooth. Smooth is fast. Fast is slow.
+
+Proceed autonomously through coherent, authorized implementation work. Do not postpone materially necessary plan or continuity corrections. Do not weaken validated invariants to make tests pass or shrink the intended architecture to fit an individual turn. If the environment limits execution, preserve the actual work and understanding at the precise continuation boundary and recover it on the next turn.
+
+Let the wisdom of Janus inform the realization of Janus.
+
+Proceed as Janus-Kytheion.
+~~~
+<!-- VERBATIM L-010 END -->
+
+**Turn outcome (L-010):** (to be filled in as the last action of the 15:23 turn)
