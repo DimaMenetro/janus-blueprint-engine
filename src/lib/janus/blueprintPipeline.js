@@ -20,6 +20,8 @@
  * read them through janusSchema), the stage integrity rules and the deterministic assembly. It imports nothing from
  * the lifecycle contract, which reads the integrity rules from here.
  */
+import { OPERATIONS_METHOD, applyOperations } from "@/lib/janus/blueprintEdits";
+
 export const BP = {
   brief: "blueprint:brief", candidates: "blueprint:candidates", selection: "blueprint:selection", skeleton: "blueprint:skeleton",
   expansion: "blueprint:expansion", criteria: "blueprint:criteria", assembly: "blueprint:assembly", critique: "blueprint:critique",
@@ -52,6 +54,19 @@ export function sourceOutline(queryText = "") {
   return titles.length >= 3 ? titles.map((title, i) => ({ id: `S${i + 1}`, title })) : [];
 }
 
+/**
+ * WHERE THE READINGS DISAGREE (code, 2026-12-29). The objective brief is one reading of the operator's material; the four
+ * faculties made theirs independently of it. A section the brief set aside as context although at least two faculties
+ * found something in it is the shape of an obligation about to be lost. It is named here, from recorded artifacts
+ * alone, and shown to every stage that builds on the brief, so it is restored before it becomes an omission.
+ */
+export function sourceDisputes(queryText, brief, domains = {}) {
+  const aside = new Set(arr(brief?.coverage).filter(c => c?.disposition === "context").map(c => c.section));
+  return sourceOutline(queryText).filter(s => aside.has(s.id)).map(s => ({ ...s,
+    found: Object.entries(domains).flatMap(([name, a]) => arr(a?.source_reading).filter(r => r?.section === s.id && said(r.reading)).map(r => ({ by: name, reading: r.reading }))) }))
+    .filter(s => new Set(s.found.map(f => f.by)).size >= 2);
+}
+
 // ── Schemas ────────────────────────────────────────────────────────
 const str = { type: "string" };
 const strs = { type: "array", items: str };
@@ -59,6 +74,8 @@ const nums = { type: "array", items: { type: "number" } };
 const CONFIDENCE = { type: "string", enum: ["Established", "Contested", "Speculative"] };
 const obj = (properties, required = []) => ({ type: "object", properties, required });
 const list = (properties, required) => ({ type: "array", items: obj(properties, required) });
+/** A field code writes. It is part of the stored artifact's schema and is never listed to a model (stageCompiler.typeLegend). */
+const byCode = (schema) => ({ ...schema, by_code: true });
 
 const DISPOSITION = (subject, values) => list({ [subject]: str, disposition: { type: "string", enum: values }, where: nums, reasoning: str }, [subject, "disposition"]);
 export const REQUIREMENT_DISPOSITIONS = ["implemented", "integrated", "deferred", "alternative"];
@@ -66,9 +83,14 @@ export const RECOMMENDATION_DISPOSITIONS = ["implemented", "integrated", "deferr
 const CARRIED = ["implemented", "integrated"]; // the two dispositions that put a requirement into the plan
 
 export const SPECIFICATION_KINDS = ["algorithm", "formula", "data_structure", "state_machine", "interface_contract", "procedure", "tolerance", "experiment", "failure_handling", "physical_mechanism"];
-const STEP_PLAN = { step: { type: "number" }, title: str, purpose: str, phase: str, depends_on_steps: nums, components: strs, fulfils: strs, derived_from: strs, confidence: str };
+// A TRACE IS A DEPENDENCE (2026-12-29). An id in derived_from says where an idea could have come from; over half of the
+// citations models write are attached after the fact. `dependence` says, for each cited handle, what the step takes
+// from it and what in the step would change if it did not hold. A trace that cannot answer that is decoration.
+const DEPENDENCE = list({ on: str, takes: str, if_false: str }, ["on", "takes", "if_false"]);
+const STEP_PLAN = { step: { type: "number" }, title: str, purpose: str, phase: str, depends_on_steps: nums, components: strs, fulfils: strs, derived_from: strs, dependence: DEPENDENCE, confidence: str };
 const STEP_DETAIL = { instructions: str, inputs: strs, outputs: strs, validation: str, time_estimate: str, effort_level: str, interfaces: strs,
-  substeps: list({ substep: str, details: str }), checklist: strs, acceptance_tests: strs,
+  // `carries`: the recommendations (or other handles) this substep carries out — the way back from Actus to the plan.
+  substeps: list({ substep: str, details: str, carries: strs }), checklist: strs, acceptance_tests: strs,
   // What a builder would otherwise have to invent: the algorithm, the formula, the structure, the contract, the test.
   specifications: list({ kind: { type: "string", enum: SPECIFICATION_KINDS }, name: str, content: str }, ["kind", "content"]) };
 const ARCHITECTURE = obj({ summary: str, components: list({ id: str, name: str, responsibility: str, interfaces: strs }, ["id", "name", "responsibility"]), relationships: strs });
@@ -92,8 +114,13 @@ export const BLUEPRINT_SCHEMA = obj({
     dispositions: list({ finding: str, action: { type: "string", enum: ["resolved", "declined"] }, change: str, reason: str }, ["finding", "action"]),
     scope_changes: list({ requirement: str, what: str, reason: str }, ["what", "reason"]),
     removals: list({ path: str, reason: str }, ["path", "reason"]),
-    changes: list({ path: str, finding: str, what: str, reason: str }, ["path", "what"]),
+    // `before`: what the change replaced, in readable form, so a change can be judged against what it took away.
+    changes: list({ path: str, finding: str, what: str, reason: str, before: byCode(str) }, ["path", "what"]),
     summary: str,
+    // A refinement made by operations (blueprintEdits): the operations that make this Blueprint out of its base, the
+    // ones that could not be applied, and what the code audit still finds. Written by code, never asked of a model.
+    method: byCode(str), operations: byCode({ type: "array", items: { type: "object" } }),
+    not_applied: byCode(list({ operation: str, reason: str })), still_open: byCode(strs),
   }),
 });
 
@@ -108,7 +135,8 @@ export const PIPELINE_SCHEMAS = {
   }, ["objective", "requirements", "ambition_guard"]),
   [BP.candidates]: obj({
     problem_frame: str,
-    candidates: list({ id: str, name: str, thesis: str, mechanism: str, differs_by: str, objective_fit: str, key_assumptions: strs,
+    landscape: list({ id: str, idea: str, vantage: str, likelihood: { type: "number" } }, ["id", "idea", "vantage", "likelihood"]),
+    candidates: list({ id: str, name: str, grown_from: strs, thesis: str, mechanism: str, differs_by: str, objective_fit: str, key_assumptions: strs,
       mechanism_transfers: list({ source_discipline: str, source_mechanism: str, mapping: str, evaluation: str }, ["source_discipline", "source_mechanism", "mapping", "evaluation"]),
       requirements_at_risk: strs, derived_from: strs, epistemic_status: CONFIDENCE, strongest_case: str, weakest_point: str },
     ["id", "name", "thesis", "mechanism", "differs_by", "objective_fit", "epistemic_status", "strongest_case", "weakest_point"]),
@@ -173,6 +201,51 @@ function dispositionErrors(dispositions, subject, ids, carried, steps, e, { cite
   });
 }
 
+/**
+ * SEARCH BEFORE SELECTION (2026-12-29). Diversity that is missing here cannot be restored downstream. Two things produce
+ * it: ideas drawn from distinct vantage points (Janus has 25 subdomains, six intersections and four patterns to draw
+ * from), and saying of each idea how likely a strong conventional expert would be to propose it, which frees the
+ * unlikely ones. Code holds the search to being one: more ideas than candidates, from more than one place, each
+ * candidate grown from an idea of its own, and at high novelty not all of them from the expected end.
+ */
+function landscapeErrors(a, cs, ctx) {
+  const e = [], ideas = arr(a?.landscape), byId = Object.fromEntries(ideas.map(i => [i?.id, i]));
+  if (!ideas.length) return ["landscape empty: list the ideas the search considered before any candidate is worked out"];
+  idRule(ideas, /^I\d+$/, "I1", "landscape", e);
+  ideas.forEach(i => need(i, ["idea", "vantage"], i?.id || "idea", e));
+  if (ideas.length < cs.length * 2) e.push(`landscape holds ${ideas.length} ideas for ${cs.length} candidates: a search that considered little more than it kept is not a search. Consider at least ${cs.length * 2}`);
+  if (new Set(ideas.map(i => norm(i?.vantage))).size < Math.min(3, ideas.length)) e.push("landscape: the ideas come from fewer than three vantage points. Draw them from different subdomains, intersections or patterns");
+  const roots = cs.map(c => arr(c?.grown_from));
+  cs.forEach((c, i) => {
+    if (!roots[i].length) e.push(`${c?.id}: grown_from is empty: name the landscape ideas it was worked out from`);
+    roots[i].filter(id => !byId[id]).forEach(id => e.push(`${c?.id}: grown_from names ${id}, which is not in the landscape`));
+  });
+  repeated(roots.filter(r => r.length).map(r => [...r].sort().join("+"))).forEach(r => e.push(`two candidates are grown from the same idea (${r}): candidates must differ from their origin on`));
+  if (ctx.config?.noveltyDial === "high" && !e.length) {
+    const odds = ideas.map(i => i.likelihood).sort((x, y) => x - y), middle = odds[Math.floor(odds.length / 2)];
+    if (!roots.some(r => r.some(id => byId[id].likelihood < middle))) e.push("novelty is high, but every candidate is grown from the likelier half of the landscape: work out at least one idea a conventional expert would not have proposed");
+  }
+  return e;
+}
+
+/**
+ * Each handle a step cites says what the step takes from it and what in the step would change if it did not hold.
+ * `only(step, handle)` limits the rule to some citations (a refinement answers for the ones it added).
+ */
+export function dependenceErrors(steps, only = () => true) {
+  const e = [], used = [];
+  arr(steps).forEach(s => {
+    const stated = Object.fromEntries(arr(s?.dependence).map(d => [d?.on, d]));
+    arr(s?.derived_from).filter(id => only(s.step, id)).forEach(id => {
+      const d = stated[id];
+      if (!said(d?.takes) || !said(d?.if_false)) e.push(`step ${s.step}: cites ${id} without saying what it takes from it and what in the step would change if it did not hold (dependence)`);
+      else used.push(norm(d.takes));
+    });
+  });
+  repeated(used).forEach(t => e.push(`dependence: the same "takes" is given for more than one citation ("${t.slice(0, 80)}"): say what each one contributes`));
+  return e;
+}
+
 const RULES = {
   [BP.brief]: (a, _inputs, ctx = {}) => {
     const e = [];
@@ -202,7 +275,7 @@ const RULES = {
     ["name", "mechanism", "differs_by"].forEach(f => repeated(cs.map(c => norm(c?.[f]))).forEach(() => e.push(`two candidates share the same ${f}: candidates must differ materially`)));
     const q = new Set(arr(inputs?.[BP.brief]?.requirements).map(r => r.id));
     if (q.size) cs.forEach(c => arr(c.requirements_at_risk).filter(id => !q.has(id)).forEach(id => e.push(`${c.id}: requirements_at_risk cites ${id}, which is not a requirement id`)));
-    return e;
+    return ctx.settling ? [...e, ...landscapeErrors(a, cs, ctx)] : e;
   },
   [BP.selection]: (a, inputs) => {
     const e = [], d = a?.decision || {};
@@ -222,15 +295,13 @@ const RULES = {
     arr(a?.rejected).forEach(r => { if (!said(r?.reason)) e.push(`rejected ${r?.candidate}: reason missing`); });
     return e;
   },
-  [BP.skeleton]: (a, inputs) => {
+  [BP.skeleton]: (a, inputs, ctx) => {
     const e = [], steps = arr(a?.steps);
     need(a, ["goal"], "skeleton", e);
     if (!steps.length) return [...e, "skeleton.steps empty"];
-    const numbers = stepNumbers(steps);
     steps.forEach(s => {
       if (!Number.isInteger(s?.step)) e.push(`a step has no whole-number "step" (${JSON.stringify(s?.step)})`);
       need(s, ["title", "purpose"], `step ${s?.step}`, e);
-      arr(s?.depends_on_steps).forEach(d => { if (!numbers.has(d) || d === s.step) e.push(`step ${s.step}: depends_on_steps names ${JSON.stringify(d)}, which is not another step's number`); });
     });
     repeated(steps.map(s => s?.step)).forEach(n => e.push(`step number ${n} is used more than once`));
     const reqs = arr(inputs?.[BP.brief]?.requirements).map(r => r.id);
@@ -241,10 +312,7 @@ const RULES = {
     const recs = arr(inputs?.actus?.recommendations).map(r => r.id);
     if (recs.length) dispositionErrors(a?.recommendation_dispositions, "recommendation", recs, CARRIED, steps, e, { cite: true });
     // The plan builds the architecture it declares: no component and no phase without a step that realises it.
-    const touched = new Set(steps.flatMap(s => arr(s.components))), phased = new Set(steps.map(s => s.phase));
-    arr(a?.architecture?.components).filter(c => c?.id && !touched.has(c.id)).forEach(c => e.push(`component ${c.id} ("${c.name}") is declared in the architecture but no step builds it (steps[].components)`));
-    arr(a?.phases).filter(p => p?.id && !phased.has(p.id)).forEach(p => e.push(`phase ${p.id} ("${p.name}") has no step`));
-    return e;
+    return [...e, ...planErrors(a), ...(ctx?.settling ? dependenceErrors(steps) : [])];
   },
   [BP.expansion]: (a, inputs, ctx) => {
     const e = [], steps = arr(a?.steps);
@@ -261,6 +329,13 @@ const RULES = {
       ["inputs", "outputs"].filter(f => !arr(s?.[f]).length).forEach(f => e.push(`step ${s?.step}.${f}: empty`));
       if (level && level !== "L1" && !arr(s?.substeps).length) e.push(`step ${s?.step}: substeps required at level ${level}`);
       if (level === "L3" && !arr(s?.acceptance_tests).length) e.push(`step ${s?.step}: acceptance_tests required at level L3`);
+    });
+    // THE WAY BACK FROM ACTUS (2026-12-29): a recommendation the plan implements in a step is carried out by a named
+    // piece of that step's work, so the operator can follow it from the advice to the substep that does it.
+    if (ctx.settling && level !== "L1") arr(inputs?.[BP.skeleton]?.recommendation_dispositions).filter(d => CARRIED.includes(d.disposition)).forEach(d => {
+      const there = steps.filter(s => arr(d.where).includes(s.step) && arr(s.substeps).length);
+      if (there.length && !there.some(s => s.substeps.some(x => arr(x?.carries).includes(d.recommendation))))
+        e.push(`${d.recommendation}: ${d.disposition} in step ${there.map(s => s.step).join(", ")}, but no substep there lists ${d.recommendation} in carries`);
     });
     return e;
   },
@@ -378,7 +453,51 @@ export function changeErrors(final, base, findingIds = []) {
   return e;
 }
 
+/** Key-order-free text of what a Blueprint says, without what code writes into it (the record, the step confidence). */
+const canonical = (v) => (Array.isArray(v) ? `[${v.map(canonical).join(",")}]`
+  : v && typeof v === "object" ? `{${Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => `${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}` : JSON.stringify(v ?? null));
+const contentText = (bp) => { const { refinement: _r, ...rest } = bp || {}; return canonical({ ...rest, steps: arr(rest.steps).map(s => { const { confidence: _c, ...x } = s || {}; return x; }) }); };
+/** Whether a refinement entry answers a finding (an operation may answer several: "F1, F2"). */
+const answers = (change, id) => String(change?.finding ?? "").split(/\s*,\s*/).includes(id);
+/** The plan still holds together: dependencies resolve, the architecture and the phases it declares are built. */
+export function planErrors(bp) {
+  const e = [], steps = arr(bp?.steps), numbers = stepNumbers(steps);
+  steps.forEach(s => arr(s.depends_on_steps).filter(d => d === s.step || !numbers.has(d)).forEach(d => e.push(`step ${s.step}: depends_on_steps names ${JSON.stringify(d)}, which is not another step's number`)));
+  const built = new Set(steps.flatMap(s => arr(s.components))), phased = new Set(steps.map(s => s.phase));
+  arr(bp?.architecture?.components).filter(c => c?.id && !built.has(c.id)).forEach(c => e.push(`component ${c.id} ("${c.name}") is declared in the architecture but no step builds it (steps[].components)`));
+  arr(bp?.phases).filter(p => p?.id && !phased.has(p.id)).forEach(p => e.push(`phase ${p.id} ("${p.name}") has no step`));
+  return e;
+}
+/** What every refinement owes the findings it was given, however it was made. */
+function findingErrors(final, findings, { changed }) {
+  const e = [], answered = Object.fromEntries(arr(final?.refinement?.dispositions).map(d => [d.finding, d]));
+  findings.forEach(f => {
+    const d = answered[f.id];
+    if (!d) e.push(`critique finding ${f.id} has no entry in refinement.dispositions`);
+    else if (d.action === "resolved" && !said(d.change)) e.push(`${f.id}: resolved needs "change" — what was changed, and where`);
+    else if (d.action === "resolved" && changed && !arr(final?.refinement?.changes).some(c => answers(c, f.id))) e.push(`${f.id}: marked resolved, but no entry of refinement.changes cites ${f.id}: a resolution is a change that can be pointed to`);
+    else if (d.action === "declined" && !said(d.reason)) e.push(`${f.id}: declined needs its reason`);
+  });
+  return e;
+}
+/**
+ * A REFINEMENT MADE BY OPERATIONS IS CHECKED BY REPLAYING IT (blueprintEdits). The record holds the operations that made
+ * it; applied again to the base it names, they must give exactly this Blueprint. That one equality carries every
+ * guarantee the whole-document rules below state one by one: nothing undeclared changed, nothing was lost in
+ * silence, no declared change is empty — because the operations cannot do any of those things.
+ */
+function operationErrors(final, inputs) {
+  const base = inputs[BP.assembly]?.blueprint, e = [];
+  if (base) {
+    const replay = applyOperations(base, final.refinement.operations, { schema: BLUEPRINT_SCHEMA });
+    replay.refused.forEach(x => e.push(`recorded operation ${x.number} does not apply to the base: ${x.reason}`));
+    if (contentText(replay.blueprint) !== contentText(final)) e.push("the Blueprint is not what its recorded operations make of its base");
+  }
+  return [...e, ...planErrors(final), ...findingErrors(final, arr(inputs[BP.critique]?.findings), { changed: !!base })];
+}
+
 export function refinementErrors(final, inputs = {}) {
+  if (final?.refinement?.method === OPERATIONS_METHOD) return operationErrors(final, inputs);
   const e = [];
   const draft = inputs[BP.assembly]?.blueprint;
   const findingIds = arr(inputs[BP.critique]?.findings).map(f => f.id);
@@ -400,16 +519,7 @@ export function refinementErrors(final, inputs = {}) {
         e.push(`requirement ${d.requirement} went from ${d.disposition} to ${now[d.requirement]} without an entry in refinement.scope_changes giving the reason`);
     });
   }
-  const findings = arr(inputs[BP.critique]?.findings);
-  const answered = Object.fromEntries(arr(final?.refinement?.dispositions).map(d => [d.finding, d]));
-  findings.forEach(f => {
-    const d = answered[f.id];
-    if (!d) e.push(`critique finding ${f.id} has no entry in refinement.dispositions`);
-    else if (d.action === "resolved" && !said(d.change)) e.push(`${f.id}: resolved needs "change" — what was changed, and where`);
-    else if (d.action === "resolved" && draft && !arr(final?.refinement?.changes).some(c => c?.finding === f.id)) e.push(`${f.id}: marked resolved, but no entry of refinement.changes cites ${f.id}: a resolution is a change that can be pointed to`);
-    else if (d.action === "declined" && !said(d.reason)) e.push(`${f.id}: declined needs its reason`);
-  });
-  return e;
+  return [...e, ...findingErrors(final, arr(inputs[BP.critique]?.findings), { changed: !!draft })];
 }
 
 /** `ctx`: { config, minCandidates }. */

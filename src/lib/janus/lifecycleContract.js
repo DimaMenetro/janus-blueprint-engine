@@ -6,7 +6,7 @@
  */
 import { MODE_PROFILES, PAIRS, PATTERNS, CONFIDENCE_TAXONOMY, CONFIDENCE_NORMALIZATION,
   lowestConfidence, subdomainIds, DOMAIN_ORDER } from "@/lib/janus/protocolRegistry";
-import { pipelineIntegrity, refinementErrors } from "@/lib/janus/blueprintPipeline";
+import { pipelineIntegrity, refinementErrors, sourceOutline } from "@/lib/janus/blueprintPipeline";
 
 // ── 1. LIFECYCLE (persisted run status) ────────────────────────────
 export const LIFECYCLE_STATES = ["queued", "running", "validating", "completed", "failed", "partial", "cancel_requested", "cancelled"];
@@ -209,16 +209,31 @@ export const minAlternatives = (mode, novelty) => Math.max(MODE_EXPECTATIONS[mod
 /** Whether the mode's Blueprint pipeline has the self-critique stage (plan §7.4). A historical Run of unknown mode has it. */
 export const hasCritique = (mode) => MODE_EXPECTATIONS[mode]?.adversarial_critique !== false;
 /**
+ * NO SECTION PASSED OVER IN SILENCE, FROM THE FIRST FACULTY ON (2026-12-29). In the Master Vision benchmark the depth was
+ * already gone at the first domain: a 57-section vision came back as four constraints, and nothing downstream could
+ * know what had not been read. Where the operator's material has sections (sourceOutline), each of the four faculties
+ * accounts for every one: what this expertise finds there, or why it finds nothing. Four independent readings of the
+ * source, taken before any summary of it exists, are also what the objective brief is later compared with.
+ */
+function sourceReadingErrors(domain, output, config) {
+  const read = Object.fromEntries(list(output?.source_reading).map(r => [r?.section, r]));
+  return sourceOutline(config?.queryText).filter(s => !meaningful(read[s.id]?.reading) && !meaningful(read[s.id]?.silent_because))
+    .map(s => `${domain}.source_reading: section ${s.id} ("${s.title}") of the operator's material is not accounted for: say what this expertise finds in it ("reading"), or why it finds nothing ("silent_because")`);
+}
+/**
  * `inputs` maps stage key → the output this artifact was built from, and may carry the run configuration under
  * "@config" (stageModel.CONFIG_INPUT) for the rules that depend on it (Blueprint level, candidate count).
+ * `settling`: the artifact is being settled now, under today's output contract, so what that contract asks for must be
+ * there. A revision recorded before a part existed cannot be made invalid by its absence: later boundaries judge what
+ * an artifact holds, and an artifact settled under today's contract holds it.
  */
-export function stageIntegrity(stageKey, output, { inputs } = {}) {
+export function stageIntegrity(stageKey, output, { inputs, settling = false } = {}) {
   if (String(stageKey).startsWith("intersection:")) return PAIR_FIELDS.filter(f => !output?.[f]).map(f => `${stageKey}.${f}: missing`);
   const config = inputs?.["@config"];
   // The final Blueprint: its own mandatory parts, plus what it owes the draft and the critique it was refined from.
   if (stageKey === "blueprint") return [...INTEGRITY.blueprint(output), ...refinementErrors(output, inputs), ...stepConfidenceErrors(output, inputs)];
-  if (INTEGRITY[stageKey]) return INTEGRITY[stageKey](output, inputs);
-  return pipelineIntegrity(stageKey, output, inputs, { config, minCandidates: config ? minAlternatives(config.executionMode, config.noveltyDial) + 1 : 0 });
+  if (INTEGRITY[stageKey]) return [...INTEGRITY[stageKey](output, inputs), ...(settling && DOMAIN_ORDER.includes(stageKey) ? sourceReadingErrors(stageKey, output, config) : [])];
+  return pipelineIntegrity(stageKey, output, inputs, { config, settling, minCandidates: config ? minAlternatives(config.executionMode, config.noveltyDial) + 1 : 0 });
 }
 
 export const STAGE_VALIDATORS = {

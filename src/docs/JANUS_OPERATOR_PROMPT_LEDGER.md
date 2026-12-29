@@ -33,14 +33,15 @@ Established 2026-12-27 at DIMA's instruction (entry L-004).
 | L-007 | 2026-12-27 09:22 | The requests keep ending in errors: what is going on? | below | `6b312db07e7ed0df8d60f5ce` |
 | L-008 | 2026-12-29 13:30 | Create a continuity document a new session must read first; DIMA starts a new session | below | `6b340acdbd26a856638a0188` |
 | L-009 | 2026-12-29 (13:31, approx.) | OPERATOR DIRECTIVE — continuity recovery and session handoff | below | `6b340baee03e96a98f315719` |
+| L-010 | 2026-12-29 15:23 | OPERATOR DIRECTIVE — Phase 9 architectural restoration and advancement; P-1 and P-2 attached; new session, branch `restoration-plan-update` | below | `6b342520e6ce655fc2643d99` |
 
 ## Operator prompts before this ledger (inventory, 2026-12-27)
 The sources DIMA's 2026-12-26 directive names as governing, and where their exact words live.
 
 | ID | Received (Central) | Message | Exact words live in | Record | Status |
 |---|---|---|---|---|---|
-| P-1 | 2026-11-26 08:32 | JANUS FINAL FORM — OPERATOR EXECUTION DIRECTIVE (Phase 9 Completion, Cognitive Ascendancy and Strategic Continuity) | conversation record only (user message of 2026-11-26 14:32:22 UTC, located 2026-12-27) | none | **Not saved anywhere.** Its work is "Phase 9 corrective tranche 1" in the continuity record. Needs DIMA's copy, or a piece-by-piece rebuild from the conversation record |
-| P-2 | 2026-11-26 10:05 | JANUS FINAL FORM — CONSOLIDATED IMPLEMENTATION DIRECTIVE (Cognitive Restoration, Ascendancy and Continuous Architectural Alignment) | conversation record only (user message of 2026-11-26 16:05:05 UTC, located 2026-12-27) | none | **Not saved anywhere.** Its work is "Phase 9 corrective tranche 2". DIMA found his copy (L-005) but it was not in the message. Same |
+| P-1 | 2026-11-26 08:32 | JANUS FINAL FORM — OPERATOR EXECUTION DIRECTIVE (Phase 9 Completion, Cognitive Ascendancy and Strategic Continuity) | `JANUS_OPERATOR_DIRECTIVE_2026-11-26_EXECUTION_DIRECTIVE.md` (byte for byte from DIMA's file, L-010) | `6b34252186d6c8fd931194dd` | **Saved in full 2026-12-29** (sha256 `b35f84c1…`, file = record = attachment). Its work is "Phase 9 corrective tranche 1" in the continuity record |
+| P-2 | 2026-11-26 10:05 | JANUS FINAL FORM — CONSOLIDATED IMPLEMENTATION DIRECTIVE (Cognitive Restoration, Ascendancy and Continuous Architectural Alignment) | `JANUS_OPERATOR_DIRECTIVE_2026-11-26_CONSOLIDATED_IMPLEMENTATION.md` (byte for byte from DIMA's file, L-010) | `6b3425211a1543130b5bb9ea` | **Saved in full 2026-12-29** (sha256 `66ff83a9…`, file = record = attachment). Its work is "Phase 9 corrective tranche 2" |
 | P-3 | 2026-11-26 17:43 | OPERATOR DIRECTIVE — JANUS-KYTHEION — IDEAL FORM INSTANTIATION, with DIMA's final personal instruction and the OPERATOR AMENDMENT — HYBRID OPERATIONAL MODEL ARCHITECTURE (the model-allocation amendment) | `JANUS_OPERATOR_DIRECTIVE_2026-11-26_IDEAL_FORM_PART1.md`, `…PART2.md`, `…PART3.md` (main) | P-3a `6b311f86291b9b1f379c9d35`, P-3b `6b311f86291b9b1f379c9d36`, P-3c `6b311f86291b9b1f379c9d37` | Saved verbatim before execution. The records copy the three files |
 | P-4 | 2026-11-26, between 17:43 and 20:21, and at 20:21 | Two "continue please…" messages restating Kytheion's identity and working rules | conversation record only | none | To be copied. The 20:21 one runs past the record's 1,500-character excerpt |
 | P-5 | 2026-11-27 09:46 | "Janus-Kytheion, it’s dima. We need to create a separate branch…" (execution substrate) | block P-5 below | `6b311f86291b9b1f379c9d38` | Rebuilt 2026-12-27 from the conversation record |
