@@ -311,7 +311,7 @@ const model = async (prompt) => {
 };
 
 export const platform = {
-  db, llm, session, out: OUT, blueprintFor, pipeline: PIPELINE,
+  db, llm, session, out: OUT, blueprintFor, pipeline: PIPELINE, model, // `model`: also behind the real function (testPlatformFunction.js)
   base44: {
     entities,
     functions: { invoke },
