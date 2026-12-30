@@ -1,110 +1,52 @@
+/**
+ * THE COGNITION OF A RUN AS MARKDOWN. Each domain begins with what a reader looks for first and then writes everything else
+ * it holds (recordMarkdown): no field is left out because this layout does not name it. Lists a Blueprint step cites by
+ * place (corpus:1, animus:2) are numbered.
+ */
 import { EXECUTION_MODES } from "./janusSchema";
-import { protocolLabel, getSubdomains, readSubdomain, PAIRS, pairLabel } from "@/lib/janus/protocolRegistry";
+import { protocolLabel, getSubdomains, readSubdomain, subdomainLabel, PAIRS, PATTERNS, pairLabel, DOMAINS } from "@/lib/janus/protocolRegistry";
 import { blueprintMarkdown } from "@/lib/janus/blueprintMarkdown";
+import { bullets, field, fields, filled } from "@/lib/janus/recordMarkdown";
+
+/** The 25 perspectives, under their names; one a historical run holds under a retired key is read through the registry. */
+function subdomainsMarkdown(domain, subdomains) {
+  if (!filled(subdomains)) return "";
+  const known = getSubdomains(domain).map(({ id, name }) => [name, readSubdomain(subdomains, id)]);
+  const read = new Set(known.map(([, sub]) => sub));
+  const all = [...known, ...Object.entries(subdomains).filter(([, sub]) => !read.has(sub)).map(([key, sub]) => [`${subdomainLabel(key)} (${key})`, sub])].filter(([, sub]) => filled(sub));
+  return `### Subdomain perspectives\n\n${all.map(([name, sub]) => `#### ${name}\n\n${sub.perspective ? `*${sub.perspective}*\n\n` : ""}${bullets(sub.key_findings)}${filled(sub.key_findings) ? "\n" : ""}${fields(sub, { skip: ["perspective", "key_findings"] })}`).join("")}`;
+}
+/** Claims and recommendations: the id and its confidence as the heading, the statement, then all it carries. */
+const statements = (title, items, tag) => (!filled(items) ? "" : `### ${title}\n\n${items.map(x => `#### ${x.id ?? ""} [${x[tag] ?? "no confidence"}]\n\n${x.text ?? ""}\n\n${fields(x, { skip: ["id", tag, "text"] })}`).join("")}`);
+
+const DOMAIN_LAYOUT = {
+  refresh: (d) => fields(d, { first: ["mode", "attempted", "limitations", "key_developments", "challenges", "subdomain_updates"], skip: ["sources"] })
+    + (filled(d.sources) ? `### Evidence cited\n\n${bullets(d.sources)}\n` : ""),
+  corpus: (d) => fields(d, { first: ["system_model", "constraints", "mechanisms", "enabling_dependencies", "feasibility_notes"], skip: ["subdomains"], number: ["constraints"] }),
+  cogito: (d) => statements("Claims", d.claims, "tag") + fields(d, { first: ["reasoning_map", "causal_chains", "hypotheses", "formal_models", "associative_leaps"], skip: ["claims", "subdomains"] }),
+  animus: (d) => fields(d, { first: ["intent_model", "consciousness_boundary", "ethical_stance", "boundary_checks", "disallowed_moves", "moral_reasoning"], skip: ["subdomains"], number: ["boundary_checks"] }),
+  actus: (d) => statements("Recommendations", d.recommendations, "inherited_confidence") + fields(d, { first: ["technical_summary", "strategic_plan"], skip: ["recommendations", "subdomains"] }),
+  synthesis: (d) => {
+    const matrix = d.intersection_matrix || {}, pair = (label, x) => `#### ${label}\n\n${fields(x, { first: ["insight", "tension", "resolution"] })}`;
+    const pairs = PAIRS.filter(p => filled(matrix[p.id])).map(p => pair(pairLabel(p), matrix[p.id])).join("")
+      + Object.entries(matrix).filter(([k, x]) => !PAIRS.some(p => p.id === k) && filled(x)).map(([k, x]) => pair(k, x)).join("");
+    // alignment_engine: the earlier name of Empathy-Driven Strategy, on historical runs.
+    const patterns = PATTERNS.map(p => [p, d[p.id] || (p.id === "empathy_driven_strategy" ? d.alignment_engine : null)]).filter(([, x]) => filled(x))
+      .map(([p, x]) => `#### ${p.section} ${p.name}\n\n${fields(x, { first: p.fields })}`).join("");
+    const shown = ["intersection_matrix", ...PATTERNS.map(p => p.id), ...(d.empathy_driven_strategy ? [] : ["alignment_engine"])];
+    return fields(d, { first: ["key_takeaways", "constraint_collisions", "limitation_foreground"], skip: shown })
+      + (pairs ? `### Six pairwise intersections\n\n${pairs}` : "") + (patterns ? `### Four emergent patterns\n\n${patterns}` : "");
+  },
+};
+const TITLES = { refresh: "Refresh", synthesis: "Section V: Synthesis, the Nexus" };
+
+/** Every domain artifact the run holds, in protocol order. */
+export function domainsMarkdown(data) {
+  return Object.entries(DOMAIN_LAYOUT).filter(([key]) => filled(data[key]))
+    .map(([key, write]) => `## ${TITLES[key] || `Section ${DOMAINS[key].section}: ${DOMAINS[key].label}`}\n\n${write(data[key])}${DOMAINS[key] ? subdomainsMarkdown(key, data[key].subdomains) : ""}`).join("");
+}
 
 export function generateMarkdown(data, executionMode) {
-  const mode = EXECUTION_MODES[executionMode.toUpperCase()];
-  const domains = mode.domains;
-  let md = `# Janus SME Protocol — ${protocolLabel()}\n\n**Mode:** ${mode.label}\n\n`;
-
-  if (domains.includes("refresh") && data.refresh) {
-    md += "## Refresh & Verification\n\n";
-    md += `**Mode:** ${data.refresh?.mode || "tier0"} | **Attempted:** ${data.refresh?.attempted ? "Yes" : "No"}\n`;
-    if (data.refresh?.limitations) md += `**Limitations:** ${data.refresh.limitations}\n`;
-    if (data.refresh?.would_refresh?.length) { md += "\n**Would Verify:**\n"; data.refresh.would_refresh.forEach(item => md += `- ${item}\n`); }
-    md += "\n";
-  }
-
-  if (data.corpus) {
-    md += "## Section I: Corpus\n\n";
-    if (data.corpus?.constraints?.length) { md += "**Hard Constraints:**\n"; data.corpus.constraints.forEach((c, i) => md += `${i + 1}. ${c}\n`); md += "\n"; }
-    if (data.corpus?.feasibility_notes?.length) { md += "**Feasibility Notes:**\n"; data.corpus.feasibility_notes.forEach(n => md += `- ${n}\n`); md += "\n"; }
-    if (data.corpus?.subdomains) {
-      md += "**Subdomain Perspectives:**\n\n";
-      getSubdomains("corpus").forEach(({ id, name: label }) => {
-        const sub = readSubdomain(data.corpus.subdomains, id);
-        if (sub?.perspective || sub?.key_findings?.length) { md += `### ${label}\n`; if (sub.perspective) md += `*${sub.perspective}*\n`; if (sub.key_findings?.length) sub.key_findings.forEach(f => md += `- ${f}\n`); md += "\n"; }
-      });
-    }
-  }
-
-  if (data.cogito) {
-    md += "## Section II: Cogito\n\n";
-    if (data.cogito?.claims?.length) { md += "### Claims\n\n"; data.cogito.claims.forEach(claim => { md += `#### ${claim.id} [${claim.tag}]\n${claim.text}\n`; if (claim.why_believed) md += `**Why Believed:** ${claim.why_believed}\n`; if (claim.falsifiable_by) md += `**Falsifiable By:** ${claim.falsifiable_by}\n`; if (claim.verify_later) md += `**Verify Later:** ${claim.verify_later}\n`; if (claim.depends_on?.length) md += `**Depends On:** ${claim.depends_on.join(", ")}\n`; if (claim.sources?.length) md += `**Sources:** ${claim.sources.join("; ")}\n`; md += "\n"; }); }
-    if (data.cogito?.reasoning_map?.length) { md += "### Reasoning Map\n"; data.cogito.reasoning_map.forEach(r => md += `- ${r}\n`); md += "\n"; }
-  }
-
-  if (domains.includes("animus") && data.animus) {
-    md += "## Section III: Animus\n\n";
-    if (data.animus?.consciousness_boundary) md += `**Consciousness Boundary:** ${data.animus.consciousness_boundary}\n\n`;
-    if (data.animus?.ethical_stance) md += `**Conscience Verdict:** ${data.animus.ethical_stance}\n\n`;
-    if (data.animus?.boundary_checks?.length) { md += "**Boundary Checks:**\n"; data.animus.boundary_checks.forEach(b => md += `- ${b}\n`); md += "\n"; }
-  }
-
-  if (domains.includes("actus") && data.actus) {
-    md += "## Section IV: Actus\n\n";
-    if (data.actus?.recommendations?.length) { md += "### Recommendations\n\n"; data.actus.recommendations.forEach(rec => { md += `#### ${rec.id} [${rec.inherited_confidence}] — ${rec.probability}\n${rec.text}\n\n`; }); }
-    if (data.actus?.technical_summary) md += `### Technical Summary\n${data.actus.technical_summary}\n\n`;
-  }
-
-  if (domains.includes("synthesis") && data.synthesis) {
-    md += "## Section V: Synthesis — The Nexus\n\n";
-
-    // Intersection Matrix
-    if (data.synthesis?.intersection_matrix) {
-      md += "### Domain Intersection Matrix\n\n";
-      PAIRS.forEach((p) => {
-        const label = pairLabel(p);
-        const pair = data.synthesis.intersection_matrix[p.id];
-        if (pair?.insight || pair?.tension || pair?.resolution) {
-          md += `#### ${label}\n`;
-          if (pair.insight) md += `**Insight:** ${pair.insight}\n`;
-          if (pair.tension) md += `**Tension:** *${pair.tension}*\n`;
-          if (pair.resolution) md += `**Resolution:** ${pair.resolution}\n`;
-          md += "\n";
-        }
-      });
-    }
-
-    // Named Synthesis Patterns
-    if (data.synthesis?.quantum_foresight) {
-      md += "### 5.1 Quantum Foresight Model (Corpus × Actus)\n";
-      if (data.synthesis.quantum_foresight.cross_domain_insight) md += `${data.synthesis.quantum_foresight.cross_domain_insight}\n`;
-      if (data.synthesis.quantum_foresight.metaphor) md += `> *"${data.synthesis.quantum_foresight.metaphor}"*\n`;
-      if (data.synthesis.quantum_foresight.probability_wave?.length) { md += "\n**Plausible Futures:**\n"; data.synthesis.quantum_foresight.probability_wave.forEach(f => md += `- ${f}\n`); }
-      md += "\n";
-    }
-    if (data.synthesis?.governed_cogito) {
-      md += "### 5.2 Governed Cogito (Animus × Cogito)\n";
-      if (data.synthesis.governed_cogito.ethical_filter_applied) md += `**Ethical Filter:** ${data.synthesis.governed_cogito.ethical_filter_applied}\n`;
-      if (data.synthesis.governed_cogito.conscience_verdict) md += `**Verdict:** *"${data.synthesis.governed_cogito.conscience_verdict}"*\n`;
-      if (data.synthesis.governed_cogito.truth_method_soundness) md += `**Method Soundness:** ${data.synthesis.governed_cogito.truth_method_soundness}\n`;
-      md += "\n";
-    }
-    if (data.synthesis?.narrative_loop) {
-      md += "### 5.3 Narrative Loop (Cogito × Actus)\n";
-      if (data.synthesis.narrative_loop.decoded_user_narrative) md += `**Decoded Narrative:** ${data.synthesis.narrative_loop.decoded_user_narrative}\n`;
-      if (data.synthesis.narrative_loop.resonant_strategy) md += `**Resonant Strategy:** ${data.synthesis.narrative_loop.resonant_strategy}\n`;
-      if (data.synthesis.narrative_loop.lossless_compression) md += `> *"${data.synthesis.narrative_loop.lossless_compression}"*\n`;
-      md += "\n";
-    }
-    const empathy = data.synthesis?.empathy_driven_strategy || data.synthesis?.alignment_engine;
-    if (empathy) {
-      md += "### 5.4 Empathy-Driven Strategy (Animus × Actus)\n";
-      if (empathy.true_goal_vs_literal_prompt) md += `**True Goal vs Literal Prompt:** ${empathy.true_goal_vs_literal_prompt}\n`;
-      if (empathy.behavioral_model) md += `**Behavioral Model:** ${empathy.behavioral_model}\n`;
-      if (empathy.empathy_strategy || empathy.alignment_strategy) md += `**Empathy Strategy:** ${empathy.empathy_strategy || empathy.alignment_strategy}\n`;
-      md += "\n";
-    }
-
-    if (data.synthesis?.key_takeaways?.length) { md += "### Key Takeaways\n"; data.synthesis.key_takeaways.forEach((t, i) => md += `${i + 1}. ${t}\n`); md += "\n"; }
-    if (data.synthesis?.constraint_collisions?.length) { md += "### Constraint Collisions\n"; data.synthesis.constraint_collisions.forEach(c => md += `- ⚠️ ${c}\n`); md += "\n"; }
-    if (data.synthesis?.limitation_foreground) md += `### Limitations\n${data.synthesis.limitation_foreground}\n\n`;
-  }
-
-  // The Blueprint is written out in full (blueprintMarkdown): the earlier layout kept only goal, step titles and
-  // instructions, success criteria and risks, and lost everything else the artifact held.
-  md += blueprintMarkdown(data.blueprint);
-
-  return md;
+  const mode = EXECUTION_MODES[String(executionMode || "standard").toUpperCase()] || EXECUTION_MODES.STANDARD;
+  return `# Janus SME Protocol — ${protocolLabel()}\n\n${field("mode", mode.label)}${domainsMarkdown(data)}${blueprintMarkdown(data.blueprint)}`;
 }

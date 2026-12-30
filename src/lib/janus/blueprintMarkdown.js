@@ -4,45 +4,28 @@
  * historical run has) under its own label. Nothing is dropped because this file does not know a key.
  */
 import { BP, BLUEPRINT_STAGE_LABELS } from "@/lib/janus/blueprintPipeline";
+import { bullets, field, fields, filled, labelOf } from "@/lib/janus/recordMarkdown";
+import { RF, REFRESH_STAGE_LABELS } from "@/lib/janus/refreshPipeline";
 
-const label = (k) => String(k).replace(/_/g, " ").replace(/^\w/, c => c.toUpperCase());
-const text = (v) => {
-  if (v === null || v === undefined) return "";
-  if (Array.isArray(v)) return v.map(text).filter(Boolean).join("; ");
-  if (typeof v === "object") return Object.entries(v).map(([k, x]) => `${label(k)}: ${text(x)}`).join("; ");
-  return String(v);
-};
-const filled = (v) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== "");
-const line = (name, v) => (filled(v) ? `**${name}:** ${text(v)}\n\n` : "");
-const bullets = (name, items, mark = "-") => (Array.isArray(items) && items.length ? `**${name}**\n${items.map(i => `${mark} ${text(i)}`).join("\n")}\n\n` : "");
-/** Whatever `obj` holds beyond `known`: lists as bullets, everything else as a labelled line. */
-const rest = (obj, known) => Object.entries(obj).filter(([k, v]) => !known.includes(k) && filled(v))
-  .map(([k, v]) => (Array.isArray(v) ? bullets(label(k), v) : line(label(k), v))).join("");
+const isRecord = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+const checks = (name, items) => (filled(items) ? `**${name}**\n\n${items.map(i => `- [ ] ${i}`).join("\n")}\n\n` : "");
+const STEP_FIRST = ["purpose", "phase", "depends_on_steps", "confidence", "derived_from", "time_estimate", "effort_level"];
+const STEP_LATER = ["inputs", "outputs", "substeps"];
 
 function stepMarkdown(s) {
-  let md = `#### Step ${s.step ?? ""}: ${s.title ?? ""}\n\n`;
-  md += line("Purpose", s.purpose);
-  md += line("Depends on steps", s.depends_on_steps);
-  md += line("Confidence", s.confidence);
-  md += line("Derived from", s.derived_from);
-  md += line("Time estimate", s.time_estimate);
-  md += line("Effort", s.effort_level);
-  if (filled(s.instructions)) md += `${text(s.instructions)}\n\n`;
-  md += bullets("Inputs", s.inputs) + bullets("Outputs", s.outputs);
-  if (Array.isArray(s.substeps) && s.substeps.length) {
-    md += `**Substeps**\n${s.substeps.map(x => (x && typeof x === "object" ? `- ${text(x.substep)}${filled(x.details) ? ` — ${text(x.details)}` : ""}${rest(x, ["substep", "details"]).trim() ? ` (${rest(x, ["substep", "details"]).trim().replace(/\n+/g, " ")})` : ""}` : `- ${text(x)}`)).join("\n")}\n\n`;
-  }
-  if (Array.isArray(s.specifications) && s.specifications.length) {
-    md += `**Specifications**\n\n${s.specifications.map(x => `*${text(x?.kind).replace(/_/g, " ")}${filled(x?.name) ? ` — ${text(x.name)}` : ""}*\n\n${text(x?.content)}`).join("\n\n")}\n\n`;
-  }
-  md += bullets("Checklist", s.checklist, "- [ ]");
-  md += line("Validation", s.validation);
-  md += bullets("Acceptance tests", s.acceptance_tests);
-  md += rest(s, ["step", "title", "purpose", "depends_on_steps", "confidence", "derived_from", "time_estimate", "effort_level", "instructions",
-    "inputs", "outputs", "substeps", "specifications", "checklist", "validation", "acceptance_tests"]);
-  return md;
+  // What a step rests on is written as a dependence: the handle, what is taken from it, what would change without it.
+  const rests = (Array.isArray(s.dependence) ? s.dependence : []).filter(filled);
+  return `#### Step ${s.step ?? ""}: ${s.title ?? ""}\n\n${STEP_FIRST.map(k => field(k, s[k])).join("")}`
+    + (filled(s.instructions) ? `${s.instructions}\n\n` : "")
+    + (rests.length ? `**What this step rests on**\n\n${rests.map(d => `- **${d.on ?? "?"}** gives ${d.takes ?? "nothing stated"}. If it did not hold: ${d.if_false ?? "not stated"}\n${bullets(Object.fromEntries(Object.entries(d).filter(([k]) => !["on", "takes", "if_false"].includes(k))), 1)}`).join("")}\n` : "")
+    + STEP_LATER.map(k => field(k, s[k])).join("")
+    + (filled(s.specifications) ? `**Specifications**\n\n${s.specifications.map(x => `*${labelOf(x?.kind ?? "")}${filled(x?.name) ? ` — ${x.name}` : ""}*\n\n${x?.content ?? ""}\n\n${isRecord(x) ? fields(x, { skip: ["kind", "name", "content"] }) : ""}`).join("")}` : "")
+    + checks("Checklist", s.checklist) + field("validation", s.validation) + field("acceptance_tests", s.acceptance_tests)
+    + fields(s, { skip: ["step", "title", "instructions", "dependence", "specifications", "checklist", "validation", "acceptance_tests", ...STEP_FIRST, ...STEP_LATER] });
 }
 
+/** A stage's artifact in full. */
+const stage = (title, body) => (filled(body) ? `### ${title}\n\n${isRecord(body) ? fields(body) : `${body}\n\n`}` : "");
 /**
  * The reasoning behind the Blueprint (Phase 9): the objective brief, the candidates, the comparison and decision,
  * the plan stages and the self-critique, each written out in full under its own heading. The assembled draft is
@@ -52,35 +35,31 @@ export function pipelineMarkdown(pipeline) {
   const keys = Object.keys(pipeline || {});
   if (!keys.length) return "";
   return `## Blueprint reasoning record\n\n${keys.map(k => {
-    const body = k === BP.assembly ? { audit_findings: pipeline[k]?.audit?.findings?.length ? pipeline[k].audit.findings : "none" } : pipeline[k];
-    return `### ${BLUEPRINT_STAGE_LABELS[k] || label(k)}\n\n${body && typeof body === "object" ? rest(body, []) : `${text(body)}\n\n`}`;
+    const audit = pipeline[k]?.audit;
+    return stage(BLUEPRINT_STAGE_LABELS[k] || labelOf(k), k === BP.assembly ? { audit_findings: audit?.findings?.length ? audit.findings : "none", ...(audit?.confidence_corrections?.length ? { confidence_corrections: audit.confidence_corrections } : {}) } : pipeline[k]);
   }).join("")}`;
 }
+/** The record of a live Refresh: what was asked, what each researcher found, which sources code admitted or threw out. */
+export function researchMarkdown(research) {
+  const keys = Object.keys(research || {});
+  if (!keys.length) return "";
+  return `## Live research record\n\n${keys.map(k => stage(REFRESH_STAGE_LABELS[k] || labelOf(k), research[k])).join("")}`;
+}
+/** What code settled about the sources of a live Refresh, in one sentence. */
+export const sourceTally = (research) => { const y = research?.[RF.sources]?.tally; return y ? `${y.findings} findings were reported and ${y.admitted} admitted. Of ${y.sources} sources, code confirmed ${y.confirmed}, found that ${y.exists} exist without being able to read what they are, could not confirm ${y.unconfirmed} and threw out ${y.excluded}.` : null; };
 
 export function blueprintMarkdown(bp) {
   if (!bp) return "";
-  let md = "## Blueprint\n\n";
-  md += line("Goal", bp.goal);
-  md += bullets("Assumptions", bp.assumptions);
-  if (Array.isArray(bp.alternative_approaches) && bp.alternative_approaches.length) {
-    md += "### Alternatives Considered\n\n";
-    bp.alternative_approaches.forEach(a => {
-      if (!a || typeof a !== "object") { md += `- ${text(a)}\n\n`; return; }
-      md += `#### ${text(a.name)}\n\n` + bullets("Pros", a.pros) + bullets("Cons", a.cons) + line("Why not chosen", a.why_not_chosen) + rest(a, ["name", "pros", "cons", "why_not_chosen"]);
-    });
-  }
-  if (Array.isArray(bp.steps) && bp.steps.length) md += `### Steps\n\n${bp.steps.map(s => (s && typeof s === "object" ? stepMarkdown(s) : `- ${text(s)}\n\n`)).join("")}`;
-  if (Array.isArray(bp.success_criteria) && bp.success_criteria.length) md += `### Success Criteria\n${bp.success_criteria.map(c => `- ${text(c)}`).join("\n")}\n\n`;
-  if (Array.isArray(bp.risk_register) && bp.risk_register.length) {
-    md += "### Risk Register\n\n";
-    bp.risk_register.forEach(r => {
-      if (!r || typeof r !== "object") { md += `- ${text(r)}\n\n`; return; }
-      md += `- **${text(r.risk)}**\n${filled(r.impact) ? `  - Impact: ${text(r.impact)}\n` : ""}${filled(r.mitigation) ? `  - Mitigation: ${text(r.mitigation)}\n` : ""}`;
-      Object.entries(r).filter(([k, v]) => !["risk", "impact", "mitigation"].includes(k) && filled(v)).forEach(([k, v]) => { md += `  - ${label(k)}: ${text(v)}\n`; });
-      md += "\n";
-    });
-  }
-  const others = Object.entries(bp).filter(([k, v]) => !["goal", "assumptions", "alternative_approaches", "steps", "success_criteria", "risk_register"].includes(k) && filled(v));
-  others.forEach(([k, v]) => { md += `### ${label(k)}\n\n${Array.isArray(v) ? `${v.map(i => `- ${text(i)}`).join("\n")}\n\n` : `${text(v)}\n\n`}`; });
-  return md;
+  const alternatives = bp.alternative_approaches, steps = bp.steps;
+  return `## Blueprint\n\n${["goal", "objective", "pathway"].map(k => field(k, bp[k])).join("")}`
+    + (filled(bp.selected_strategy) ? `### Selected strategy\n\n${isRecord(bp.selected_strategy) ? fields(bp.selected_strategy) : `${bp.selected_strategy}\n\n`}` : "")
+    + field("assumptions", bp.assumptions)
+    + (filled(alternatives) ? `### Alternatives considered\n\n${alternatives.map(a => (isRecord(a) ? `#### ${[a.id, a.name].filter(filled).join(" · ")}\n\n${fields(a, { first: ["thesis", "mechanism", "pros", "cons", "why_not_chosen"], skip: ["id", "name"] })}` : `- ${a}\n\n`)).join("")}` : "")
+    + ["architecture", "phases", "scope", "invariants", "decision_points"].filter(k => filled(bp[k])).map(k => `### ${labelOf(k)}\n\n${isRecord(bp[k]) ? fields(bp[k]) : `${bullets(bp[k])}\n`}`).join("")
+    + (filled(steps) ? `### Steps\n\n${steps.map(s => (isRecord(s) ? stepMarkdown(s) : `- ${s}\n\n`)).join("")}` : "")
+    + ["success_criteria", "acceptance", "outcome_interpretation", "risk_register"].filter(k => filled(bp[k])).map(k => `### ${labelOf(k)}\n\n${isRecord(bp[k]) ? fields(bp[k]) : `${bullets(bp[k])}\n`}`).join("")
+    + Object.entries(bp).filter(([k, v]) => !["goal", "objective", "pathway", "selected_strategy", "assumptions", "alternative_approaches", "architecture", "phases", "scope", "invariants", "decision_points", "steps",
+      "success_criteria", "acceptance", "outcome_interpretation", "risk_register"].includes(k) && filled(v))
+      // The operations of a refinement are the replayable record of it: the JSON export holds them. Here stands what they changed.
+      .map(([k, v]) => `### ${labelOf(k)}\n\n${isRecord(v) ? fields(v, { skip: k === "refinement" ? ["operations"] : [] }) : Array.isArray(v) ? `${bullets(v)}\n` : `${v}\n\n`}`).join("");
 }
