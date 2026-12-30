@@ -34,7 +34,8 @@ Established 2026-12-27 at DIMA's instruction (entry L-004).
 | L-008 | 2026-12-29 13:30 | Create a continuity document a new session must read first; DIMA starts a new session | below | `6b340acdbd26a856638a0188` |
 | L-009 | 2026-12-29 (13:31, approx.) | OPERATOR DIRECTIVE — continuity recovery and session handoff | below | `6b340baee03e96a98f315719` |
 | L-010 | 2026-12-29 15:23 | OPERATOR DIRECTIVE — Phase 9 architectural restoration and advancement; P-1 and P-2 attached; new session, branch `restoration-plan-update` | below | `6b342520e6ce655fc2643d99` |
-| L-011 | 2026-12-29 16:32 | "Continue" | below | (record id under the entry's outcome) |
+| L-011 | 2026-12-29 16:32 | "Continue" (reported as the platform's automatic one; see the correction under the entry) | below | `6b34352d72d809acb323b888` |
+| L-012 | 2026-12-29 19:09 | "Continue" | below | `6b345a02bc3b3c61cde91cb9` |
 
 ## Operator prompts before this ledger (inventory, 2026-12-27)
 The sources DIMA's 2026-12-26 directive names as governing, and where their exact words live.
@@ -317,7 +318,8 @@ Continue
 ~~~
 <!-- VERBATIM L-011 END -->
 
-**Turn outcome (L-011):** (to be filled in as the last action of the 16:32 turn)
+**Turn outcome (L-011):** Filled in by the next turn (L-012) from the saved versions `6f0a2fe` to `8126ba2` and that turn's closing report; the 16:32 turn ended normally, with a report, but without writing this line. Fixed the two refinement tests L-010 left open (one was a real defect in how a retry handled accepted operations). Amended the governing plan in place (§0.5, §13.3, §24.1, §32: every directive obligation with its standing and evidence). Built live Refresh in the engine (`refreshPipeline.js`, `refreshSpecs.js`, `refreshAcceptance.js`, `checkJanusSources`, `sourceCheck.ts`), with 27 tests; three of its rules were broken on purpose, each was caught, and all three were put back. Raised the default allocation to Opus 5.6 and Sonnet 5.6 (listed by the Gateway, never called by Janus) and the prompt guard from 600,000 to 2,000,000 characters. Began attachments: `RunDocument`, `Run.documents`, `readJanusDocument`, `documentText.ts`, `material.js`, wired into the compiler; no upload control and no tests of its own yet. 395/395 before the `Run.documents` field was added; re-run on the saved code in L-012: 395/395 in 20 files. No paid call, M1 untouched, nothing published.
+**Correction (L-011, 2026-12-29, written in L-012):** the closing report of the 16:32 turn told DIMA that this "Continue" was the platform's automatic one, not typed by him. The conversation available to the L-012 turn no longer holds that message, so this could not be checked again. The platform's own list of DIMA's messages shows no "Continue" after L-010, which fits. The entry and its record stay as they are (rule 5).
 
 ### L-012 — 2026-12-29 19:09 Central
 Same session and branch as L-010 (`restoration-plan-update`). Recorded at receipt, as the first write of the turn, after the mandatory session reading.
