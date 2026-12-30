@@ -1,6 +1,11 @@
 import { Layers, AlertTriangle, Info, Atom, Scale, MessageSquare, Crosshair, GitBranch } from "lucide-react";
 import { PAIRS, PATTERNS, DOMAINS } from "@/lib/janus/protocolRegistry";
 import SynthesisStructure from "@/components/janus/tabs/SynthesisStructure";
+import Recorded from "@/components/janus/Recorded";
+
+// The fields each pattern card writes out itself; its mechanism, consequence, evaluation and working model follow them.
+const PATTERN_FIELDS = Object.fromEntries(PATTERNS.map(p => [p.id, p.fields]));
+const SHOWN = ["intersection_matrix", "key_takeaways", "constraint_collisions", "limitation_foreground", "alignment_engine", ...PATTERNS.map(p => p.id)];
 
 // Pair identity comes from the canonical registry; only the colors are local.
 const PAIR_COLORS = ["indigo", "rose", "violet", "emerald", "blue", "amber"];
@@ -71,6 +76,7 @@ export default function SynthesisTab({ data, view }) {
                       <p className={`text-xs ${colors.label} mt-0.5 leading-relaxed`}>{pair.resolution}</p>
                     </div>
                   )}
+                  <Recorded bare record={pair} skip={["insight", "tension", "resolution"]} />
                 </div>
               );
             })}
@@ -116,6 +122,7 @@ export default function SynthesisTab({ data, view }) {
               </ul>
             </div>
           )}
+          <Recorded bare record={data.quantum_foresight} skip={PATTERN_FIELDS.quantum_foresight} />
         </div>
       )}
 
@@ -147,6 +154,7 @@ export default function SynthesisTab({ data, view }) {
               <p className="text-sm text-emerald-800 dark:text-emerald-200 mt-1">{data.governed_cogito.truth_method_soundness}</p>
             </div>
           )}
+          <Recorded bare record={data.governed_cogito} skip={PATTERN_FIELDS.governed_cogito} />
         </div>
       )}
 
@@ -178,6 +186,7 @@ export default function SynthesisTab({ data, view }) {
               <p className="text-sm text-blue-800 dark:text-blue-200 italic mt-1">"{data.narrative_loop.lossless_compression}"</p>
             </div>
           )}
+          <Recorded bare record={data.narrative_loop} skip={PATTERN_FIELDS.narrative_loop} />
         </div>
       )}
 
@@ -209,6 +218,7 @@ export default function SynthesisTab({ data, view }) {
               <p className="text-sm text-amber-800 dark:text-amber-200 mt-1">{empathyData.empathy_strategy || empathyData.alignment_strategy}</p>
             </div>
           )}
+          <Recorded bare record={empathyData} skip={[...PATTERN_FIELDS.empathy_driven_strategy, "alignment_strategy"]} />
         </div>
       )}
 
@@ -256,6 +266,8 @@ export default function SynthesisTab({ data, view }) {
           </div>
         </div>
       )}
+
+      <Recorded record={data} skip={SHOWN} title="Also recorded" />
 
     </div>
   );

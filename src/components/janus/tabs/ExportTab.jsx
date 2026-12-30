@@ -1,153 +1,71 @@
-import { Button } from "@/components/ui/button";
-import { Download, Copy, FileJson, FileText, CheckCircle } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
+import { Link } from "react-router-dom";
+import { Check, Copy, Download, FileJson, FileText, Printer } from "lucide-react";
 import { reconstructFullJson, reconstructFullMarkdown } from "../exportUtils";
+import { standingOf, titleOf } from "@/lib/janus/runRecord";
 
-export default function ExportTab({ view, fullPrompt, isAdmin }) {
-  // Reconstruct full-fidelity data from the durable view (stage revisions or legacy adapter)
-  const rawJson = reconstructFullJson(view);
-  const renderMd = reconstructFullMarkdown(view);
-  const [copiedJson, setCopiedJson] = useState(false);
-  const [copiedMd, setCopiedMd] = useState(false);
+const slug = (run) => `janus-${titleOf(run, 48).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "run"}-${String(run.id).slice(-6)}`;
+const BUTTON = "inline-flex flex-1 min-w-[140px] items-center justify-center gap-2 h-11 px-5 rounded-full text-sm font-semibold border transition-colors";
+const QUIET = `${BUTTON} border-slate-300/70 dark:border-white/20 bg-white/50 dark:bg-white/[0.06] text-slate-800 dark:text-slate-100 hover:bg-white/80 dark:hover:bg-white/[0.12]`;
+const STRONG = `${BUTTON} border-slate-700/60 dark:border-slate-300/60 bg-slate-800/[0.88] dark:bg-slate-200/[0.88] text-white dark:text-slate-900 hover:bg-slate-900 dark:hover:bg-white`;
 
-  const handleCopy = async (content, type) => {
-    await navigator.clipboard.writeText(content || "");
-    if (type === "json") {
-      setCopiedJson(true);
-      setTimeout(() => setCopiedJson(false), 2000);
-    } else {
-      setCopiedMd(true);
-      setTimeout(() => setCopiedMd(false), 2000);
-    }
-    toast.success(`${type === "json" ? "JSON" : "Markdown"} copied to clipboard`);
+function download(content, name, type) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000); // some browsers start reading only after the click has returned
+}
+
+/** One way out of the app: what it contains, and the ways to take it. `make` writes it when it is asked for, not before. */
+function Export({ icon: Icon, title, note, make, name, type }) {
+  const [said, setSaid] = useState("");
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(make()); setSaid("Copied"); } catch { setSaid("This browser did not allow copying. Download it instead."); }
+    setTimeout(() => setSaid(""), 3000);
   };
-
-  const handleDownload = (content, filename, type) => {
-    const blob = new Blob([content || ""], { type: type === "json" ? "application/json" : "text/markdown" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    toast.success(`${filename} downloaded`);
-  };
-
   return (
-    <div className="space-y-6 p-6">
-      {isAdmin && fullPrompt && (
-        <div className="backdrop-blur-[40px] bg-amber-50/[0.15] dark:bg-amber-900/[0.15] border border-amber-300/60 dark:border-amber-500/35 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4)] rounded-lg p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <FileText className="w-6 h-6 text-amber-600 dark:text-amber-300" />
+    <section className="rounded-2xl border border-white/60 dark:border-white/15 bg-white/30 dark:bg-white/[0.04] p-5">
+      <div className="flex items-start gap-3 mb-4">
+        <Icon aria-hidden="true" className="w-5 h-5 mt-0.5 shrink-0 text-slate-600 dark:text-slate-300" />
+        <div>
+          <h4 className="font-semibold text-slate-900 dark:text-white">{title}</h4>
+          <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">{note}</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <button type="button" onClick={copy} className={QUIET}>{said === "Copied" ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}{said === "Copied" ? "Copied" : "Copy"}</button>
+        <button type="button" onClick={() => download(make(), name, type)} className={STRONG}><Download className="w-4 h-4" />Download</button>
+      </div>
+      <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{said && said !== "Copied" ? <span className="block mt-3">{said}</span> : null}</p>
+    </section>
+  );
+}
+
+/** The ways the result leaves the app. Each carries how the result stands: released or not, by whom written, what is open. */
+export default function ExportTab({ view, fullPrompt, isAdmin }) {
+  const { run } = view, standing = standingOf(view), name = slug(run);
+  return (
+    <div className="space-y-5 p-4 sm:p-6">
+      <p className="text-sm text-slate-700 dark:text-slate-200">
+        <strong className="font-semibold">{standing.label}.</strong> Every export says this first, with the models that wrote it and {standing.open.length ? `the ${standing.open.length} open point${standing.open.length === 1 ? "" : "s"} on record` : "that nothing is on record as open"}.
+      </p>
+      {view.artifacts.blueprint && (
+        <section className="rounded-2xl border border-white/60 dark:border-white/15 bg-white/30 dark:bg-white/[0.04] p-5">
+          <div className="flex items-start gap-3 mb-4">
+            <Printer aria-hidden="true" className="w-5 h-5 mt-0.5 shrink-0 text-slate-600 dark:text-slate-300" />
             <div>
-              <h4 className="font-semibold text-amber-900 dark:text-amber-200">Full Prompt (Admin Only)</h4>
-              <p className="text-sm text-amber-600 dark:text-amber-300">Complete prompt sent to LLM - hidden from end users</p>
+              <h4 className="font-semibold text-slate-900 dark:text-white">Print or PDF</h4>
+              <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">The whole Blueprint set for paper, with its dependency and risk diagrams.</p>
             </div>
           </div>
-          <div className="flex gap-3 mb-4">
-            <Button
-              variant="outline"
-              onClick={() => handleCopy(fullPrompt, "prompt")}
-              className="flex-1 backdrop-blur-[40px] bg-white/[0.10] dark:bg-white/[0.05] hover:bg-white/[0.15] dark:hover:bg-white/[0.08]"
-            >
-              <Copy className="w-4 h-4 mr-2" />
-              Copy Prompt
-            </Button>
-            <Button
-              onClick={() => handleDownload(fullPrompt, "janus-prompt.txt", "text")}
-              className="flex-1 backdrop-blur-[40px] bg-slate-800/[0.80] dark:bg-slate-200/[0.80] text-white dark:text-slate-900 hover:bg-slate-900/[0.80] dark:hover:bg-slate-100/[0.80] border border-slate-700/60 dark:border-slate-300/60"
-            >
-              <Download className="w-4 h-4 mr-2" />
-              Download Prompt
-            </Button>
-          </div>
-          <div className="max-h-96 overflow-auto">
-            <pre className="backdrop-blur-[40px] bg-amber-100/[0.20] dark:bg-amber-900/[0.20] border border-amber-300/60 dark:border-amber-500/35 rounded-lg p-3 text-xs text-amber-900 dark:text-amber-200 whitespace-pre-wrap">
-              {fullPrompt}
-            </pre>
-          </div>
-        </div>
+          <Link to={`/BlueprintPrint?id=${run.id}`} className={STRONG} style={{ maxWidth: 260 }}>Open the print view</Link>
+        </section>
       )}
-      <div className="backdrop-blur-[40px] bg-white/[0.10] dark:bg-white/[0.05] border border-white/60 dark:border-white/35 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4)] rounded-lg p-6">
-        <div className="flex items-center gap-3 mb-4">
-          <FileJson className="w-6 h-6 text-slate-600 dark:text-slate-300" />
-          <div>
-            <h4 className="font-semibold text-slate-900 dark:text-white">Export JSON</h4>
-            <p className="text-sm text-slate-500 dark:text-slate-400">Raw structured data output</p>
-          </div>
-        </div>
-        <div className="flex gap-3">
-          <Button
-            variant="outline"
-            onClick={() => handleCopy(rawJson, "json")}
-            className="flex-1 backdrop-blur-[40px] bg-white/[0.10] dark:bg-white/[0.05] hover:bg-white/[0.15] dark:hover:bg-white/[0.08]"
-          >
-            {copiedJson ? (
-              <CheckCircle className="w-4 h-4 mr-2 text-emerald-600" />
-            ) : (
-              <Copy className="w-4 h-4 mr-2" />
-            )}
-            {copiedJson ? "Copied!" : "Copy to Clipboard"}
-          </Button>
-          <Button
-            onClick={() => handleDownload(rawJson, "janus-blueprint.json", "json")}
-            className="flex-1 backdrop-blur-[40px] bg-slate-800/[0.80] dark:bg-slate-200/[0.80] text-white dark:text-slate-900 hover:bg-slate-900/[0.80] dark:hover:bg-slate-100/[0.80] border border-slate-700/60 dark:border-slate-300/60"
-          >
-            <Download className="w-4 h-4 mr-2" />
-            Download JSON
-          </Button>
-        </div>
-        {rawJson && (
-          <div className="mt-4 max-h-48 overflow-auto">
-            <pre className="backdrop-blur-[40px] bg-white/[0.15] dark:bg-white/[0.08] border border-white/60 dark:border-white/35 rounded-lg p-3 text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
-              {rawJson.substring(0, 500)}
-              {rawJson.length > 500 && "..."}
-            </pre>
-          </div>
-        )}
-      </div>
-
-      <div className="backdrop-blur-[40px] bg-white/[0.10] dark:bg-white/[0.05] border border-white/60 dark:border-white/35 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4)] rounded-lg p-6">
-        <div className="flex items-center gap-3 mb-4">
-          <FileText className="w-6 h-6 text-slate-600 dark:text-slate-300" />
-          <div>
-            <h4 className="font-semibold text-slate-900 dark:text-white">Export Markdown</h4>
-            <p className="text-sm text-slate-500 dark:text-slate-400">Human-readable format</p>
-          </div>
-        </div>
-        <div className="flex gap-3">
-          <Button
-            variant="outline"
-            onClick={() => handleCopy(renderMd, "md")}
-            className="flex-1 backdrop-blur-[40px] bg-white/[0.10] dark:bg-white/[0.05] hover:bg-white/[0.15] dark:hover:bg-white/[0.08]"
-          >
-            {copiedMd ? (
-              <CheckCircle className="w-4 h-4 mr-2 text-emerald-600" />
-            ) : (
-              <Copy className="w-4 h-4 mr-2" />
-            )}
-            {copiedMd ? "Copied!" : "Copy to Clipboard"}
-          </Button>
-          <Button
-            onClick={() => handleDownload(renderMd, "janus-blueprint.md", "md")}
-            className="flex-1 backdrop-blur-[40px] bg-slate-800/[0.80] dark:bg-slate-200/[0.80] text-white dark:text-slate-900 hover:bg-slate-900/[0.80] dark:hover:bg-slate-100/[0.80] border border-slate-700/60 dark:border-slate-300/60"
-          >
-            <Download className="w-4 h-4 mr-2" />
-            Download Markdown
-          </Button>
-        </div>
-        {renderMd && (
-          <div className="mt-4 max-h-48 overflow-auto">
-            <pre className="backdrop-blur-[40px] bg-white/[0.15] dark:bg-white/[0.08] border border-white/60 dark:border-white/35 rounded-lg p-3 text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
-              {renderMd.substring(0, 500)}
-              {renderMd.length > 500 && "..."}
-            </pre>
-          </div>
-        )}
-      </div>
+      <Export icon={FileText} title="Markdown" note="Everything the run holds, to read: the Blueprint, the cognition behind it, the evaluation, the versions." make={() => reconstructFullMarkdown(view)} name={`${name}.md`} type="text/markdown" />
+      <Export icon={FileJson} title="JSON" note="Everything as it is stored, for another system: with the text of attached documents and every version's provenance." make={() => reconstructFullJson(view)} name={`${name}.json`} type="application/json" />
+      {isAdmin && fullPrompt && <Export icon={FileText} title="Full prompt" note="The complete prompt of this historical run. Operators only." make={() => fullPrompt} name={`${name}-prompt.txt`} type="text/plain" />}
     </div>
   );
 }

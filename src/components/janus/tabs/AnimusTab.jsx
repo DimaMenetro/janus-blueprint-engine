@@ -1,4 +1,9 @@
 import { Shield, Ban, AlertTriangle, CircleDot, Scale, Eye, Users } from "lucide-react";
+import Recorded from "@/components/janus/Recorded";
+import SubdomainGrid from "@/components/janus/SubdomainGrid";
+
+const CONSCIENCE = ["intent_model", "moral_reasoning", "affirmed_pursuits", "stakeholders"];
+const SHOWN = ["consciousness_boundary", "ethical_stance", "boundary_checks", "disallowed_moves", "attractor_states", "risk_analysis", "safety_notes", "subdomains", ...CONSCIENCE];
 
 export default function AnimusTab({ data }) {
   if (!data) return <div className="text-slate-500 p-6">No animus data available.</div>;
@@ -33,7 +38,9 @@ export default function AnimusTab({ data }) {
         </div>
       )}
 
-      {/* Boundary Checks */}
+      <Recorded record={data} only={CONSCIENCE} title="Intent, moral reasoning and what is right to pursue" />
+
+      {/* Boundary Checks: numbered, because a Blueprint step cites them by number (animus:1) */}
       {data.boundary_checks && data.boundary_checks.length > 0 && (
         <div className="backdrop-blur-[40px] bg-white/[0.10] dark:bg-white/[0.05] border border-white/60 dark:border-white/35 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4)] rounded-lg p-4">
           <div className="flex items-center gap-2 mb-4">
@@ -44,7 +51,7 @@ export default function AnimusTab({ data }) {
           <ul className="space-y-2">
             {data.boundary_checks.map((check, idx) => (
               <li key={idx} className="flex items-start gap-3 text-sm">
-                <span className="w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-400 mt-1.5 shrink-0" />
+                <span className="min-w-[1.25rem] shrink-0 font-semibold text-blue-700 dark:text-blue-300">{idx + 1}</span>
                 <span className="text-slate-700 dark:text-slate-200">{check}</span>
               </li>
             ))}
@@ -141,6 +148,9 @@ export default function AnimusTab({ data }) {
           </ul>
         </div>
       )}
+
+      <SubdomainGrid domain="animus" subdomains={data.subdomains} />
+      <Recorded record={data} skip={SHOWN} title="Also recorded" />
 
     </div>
   );

@@ -1,4 +1,9 @@
 import { Brain, Link, Map, Network, GitBranch, Lightbulb } from "lucide-react";
+import Recorded from "@/components/janus/Recorded";
+import SubdomainGrid from "@/components/janus/SubdomainGrid";
+
+const THEORY = ["hypotheses", "formal_models", "associative_leaps", "open_questions"];
+const SHOWN = ["claims", "reasoning_map", "graphrag_connections", "causal_chains", "neuro_symbolic_insights", "subdomains", ...THEORY];
 
 const tagColors = {
   Established: "backdrop-blur-[40px] bg-emerald-50/[0.15] dark:bg-emerald-900/[0.15] text-emerald-700 dark:text-emerald-400 border border-emerald-300/60 dark:border-emerald-500/35",
@@ -71,11 +76,14 @@ export default function CogitoTab({ data }) {
                     )}
                   </div>
                 )}
+                <Recorded bare record={claim} skip={["id", "tag", "text", "depends_on", "sources", "why_believed", "falsifiable_by", "verify_later"]} />
               </div>
             ))}
           </div>
         </div>
       )}
+
+      <Recorded record={data} only={THEORY} title="Theory: hypotheses, models, leaps and open questions" />
 
       {data.reasoning_map && data.reasoning_map.length > 0 && (
         <div className="backdrop-blur-[40px] bg-white/[0.10] dark:bg-white/[0.05] border border-white/60 dark:border-white/35 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4)] rounded-lg p-4">
@@ -126,6 +134,7 @@ export default function CogitoTab({ data }) {
                   <span className="font-medium">{chain.cause}</span>
                   <span className="text-indigo-500 dark:text-indigo-400 mx-2">→</span>
                   <span>{chain.effect}</span>
+                  {chain.mechanism && <span className="block mt-1 opacity-90">How: {chain.mechanism}</span>}
                 </li>
               );
             })}
@@ -148,6 +157,9 @@ export default function CogitoTab({ data }) {
           </ul>
         </div>
       )}
+
+      <SubdomainGrid domain="cogito" subdomains={data.subdomains} />
+      <Recorded record={data} skip={SHOWN} title="Also recorded" />
 
     </div>
   );

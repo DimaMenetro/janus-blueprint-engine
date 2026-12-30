@@ -1,4 +1,10 @@
 import { Rocket, Link, AlertCircle, ArrowRight, Target, Gamepad2, FileText, TrendingUp, Plug, BarChart3 } from "lucide-react";
+import Recorded from "@/components/janus/Recorded";
+import SubdomainGrid from "@/components/janus/SubdomainGrid";
+import CarriedInPlan from "@/components/janus/blueprint/CarriedInPlan";
+
+const AHEAD = ["strategic_branches", "enabling_work"];
+const SHOWN = ["technical_summary", "strategic_plan", "game_theory_analysis", "recommendations", "behavioral_factors", "integration_contracts", "iteration_model", "subdomains", ...AHEAD];
 
 const confidenceColors = {
   Established: "backdrop-blur-[40px] bg-emerald-50/[0.15] dark:bg-emerald-900/[0.15] text-emerald-700 dark:text-emerald-400 border border-emerald-300/60 dark:border-emerald-500/35",
@@ -12,7 +18,8 @@ const probabilityDot = {
   low: "bg-red-500 border-red-400",
 };
 
-export default function ActusTab({ data, corrections = [] }) {
+/** `blueprint`: the current plan, so each recommendation shows what became of it. */
+export default function ActusTab({ data, corrections = [], blueprint = null }) {
   if (!data) return <div className="text-slate-500 p-6">No actus data available.</div>;
   // Confidence propagation is decided by code: a recommendation shows the ceiling of its claims.
   const ceilingOf = (rec) => corrections.find(c => c.id === rec.id);
@@ -98,8 +105,11 @@ export default function ActusTab({ data, corrections = [] }) {
               </ul>
             </div>
           )}
+          <Recorded bare record={data.game_theory_analysis} skip={["game_board", "zero_sum_assessment", "nash_equilibrium", "coalition_dynamics"]} />
         </div>
       )}
+
+      <Recorded record={data} only={AHEAD} title="How events may unfold, and what has to be made possible first" />
 
       {/* Recommendations — Confidence-Propagated */}
       {data.recommendations && data.recommendations.length > 0 && (
@@ -128,6 +138,8 @@ export default function ActusTab({ data, corrections = [] }) {
                   </div>
                 </div>
                 <p className="text-slate-700 dark:text-slate-200 text-sm mb-3">{rec.text}</p>
+                <CarriedInPlan id={rec.id} blueprint={blueprint} />
+                <Recorded bare record={rec} skip={["id", "text", "depends_on_claims", "inherited_confidence", "probability", "failure_modes", "next_actions"]} />
                 {rec.depends_on_claims && rec.depends_on_claims.length > 0 && (
                   <div className="flex items-center gap-2 mb-3">
                     <Link className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
@@ -248,6 +260,9 @@ export default function ActusTab({ data, corrections = [] }) {
           )}
         </div>
       )}
+
+      <SubdomainGrid domain="actus" subdomains={data.subdomains} />
+      <Recorded record={data} skip={SHOWN} title="Also recorded" />
 
     </div>
   );
