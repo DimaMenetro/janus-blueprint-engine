@@ -318,3 +318,14 @@ Continue
 <!-- VERBATIM L-011 END -->
 
 **Turn outcome (L-011):** (to be filled in as the last action of the 16:32 turn)
+
+### L-012 — 2026-12-29 19:09 Central
+Same session and branch as L-010 (`restoration-plan-update`). Recorded at receipt, as the first write of the turn, after the mandatory session reading.
+
+<!-- VERBATIM L-012 BEGIN -->
+~~~text
+Continue
+~~~
+<!-- VERBATIM L-012 END -->
+
+**Turn outcome (L-012):** (to be filled in as the last action of the 19:09 turn)
