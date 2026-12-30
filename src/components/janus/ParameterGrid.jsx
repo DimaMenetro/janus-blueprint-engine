@@ -1,66 +1,31 @@
-import React from "react";
-import { Info } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { glassSurface } from "@/components/ui/LiquidGlass";
 import GlassSelect from "@/components/janus/GlassSelect";
 
-export default function ParameterGrid({
-  outputMode, setOutputMode,
-  blueprintLevel, setBlueprintLevel,
-  noveltyDial, setNoveltyDial,
-  refreshEnabled, setRefreshEnabled,
-  showRefresh, t, isDark
-}) {
+const OUTPUT = ["Blueprint", "Research Plan", "Product Spec", "Technical Architecture"].map(v => ({ value: v, label: v }));
+const LEVEL = [{ value: "L1", label: "L1 · Simple" }, { value: "L2", label: "L2 · Detailed" }, { value: "L3", label: "L3 · Complete" }];
+const NOVELTY = [{ value: "low", label: "Low · Conservative" }, { value: "medium", label: "Medium · Balanced" }, { value: "high", label: "High · Innovative" }];
+
+/** What the run produces and how it searches. Live Refresh belongs to the Full mode (`showRefresh`). */
+export default function ParameterGrid({ outputMode, setOutputMode, blueprintLevel, setBlueprintLevel, noveltyDial, setNoveltyDial, refreshEnabled, setRefreshEnabled, showRefresh, t, isDark }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-      <GlassSelect
-        label="Output Mode" value={outputMode} onChange={setOutputMode} t={t} isDark={isDark}
-        options={[
-          { value: "Blueprint", label: "Blueprint" },
-          { value: "Research Plan", label: "Research Plan" },
-          { value: "Product Spec", label: "Product Spec" },
-          { value: "Technical Architecture", label: "Technical Architecture" },
-        ]}
-      />
-      <GlassSelect
-        label="Blueprint Level" value={blueprintLevel} onChange={setBlueprintLevel} t={t} isDark={isDark}
-        options={[
-          { value: "L1", label: "L1 - Simple" },
-          { value: "L2", label: "L2 - Detailed" },
-          { value: "L3", label: "L3 - Complete" },
-        ]}
-      />
-      <GlassSelect
-        label="Novelty Level" value={noveltyDial} onChange={setNoveltyDial} t={t} isDark={isDark}
-        options={[
-          { value: "low", label: "Low - Conservative" },
-          { value: "medium", label: "Medium - Balanced" },
-          { value: "high", label: "High - Innovative" },
-        ]}
-      />
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 16 }}>
+      <GlassSelect label="Output" value={outputMode} onChange={setOutputMode} t={t} isDark={isDark} options={OUTPUT} />
+      <GlassSelect label="Blueprint level" value={blueprintLevel} onChange={setBlueprintLevel} t={t} isDark={isDark} options={LEVEL} />
+      <GlassSelect label="Novelty" value={noveltyDial} onChange={setNoveltyDial} t={t} isDark={isDark} options={NOVELTY} />
       {showRefresh && (
-        <div>
-          <label style={{ fontSize: 13, fontWeight: 600, color: t.title, display: "block", marginBottom: 8 }}>
-            External Refresh
+        <div style={{ gridColumn: "1 / -1" }}>
+          <label style={{ ...glassSurface(t), padding: "13px 16px", display: "flex", alignItems: "center", gap: 14, cursor: "pointer" }}>
+            <span style={{ flex: 1 }}>
+              <span style={{ display: "block", fontSize: 14, fontWeight: 600, color: t.title }}>Live Refresh</span>
+              <span style={{ display: "block", fontSize: 12, lineHeight: 1.5, color: t.subtitle, marginTop: 2 }}>
+                {refreshEnabled
+                  ? "Before it reasons, Janus researches your problem on the web across all 25 subdomains. Code opens every source it names. This adds 6 model calls, and the run stops if nothing can be confirmed."
+                  : "Off: Janus reasons from what its models learned in training, and says so."}
+              </span>
+            </span>
+            <Switch checked={refreshEnabled} onCheckedChange={setRefreshEnabled} aria-label="Live Refresh" />
           </label>
-          <div
-            style={{
-              ...glassSurface(t),
-              padding: "10px 14px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <span style={{ fontSize: 13, color: t.subtitle }}>Web search</span>
-            <Switch checked={refreshEnabled} onCheckedChange={setRefreshEnabled} />
-          </div>
-          {refreshEnabled && (
-            <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 6 }}>
-              <Info style={{ width: 12, height: 12, color: isDark ? "#fbbf24" : "#d97706" }} />
-              <span style={{ fontSize: 11, color: isDark ? "#fbbf24" : "#d97706" }}>Uses credits</span>
-            </div>
-          )}
         </div>
       )}
     </div>

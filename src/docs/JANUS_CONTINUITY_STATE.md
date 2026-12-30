@@ -241,7 +241,13 @@ Keep this list exact. Session start: ledger L-009 matched its record; P-1 and P-
   - Two inherited assertions changed under P-3 §XVI and L-010, marked in place: `engines.test.js` "Refresh ON fails closed" (now: without confirmed evidence no faculty starts) and the exact list of server files in `protocolRegistry.test.js`. A note and three added assertions in `stageEngine.test.js`: the function names no web option, but a revision whose recorded role is research is sent one by `optionsFor`.
   - A run whose research succeeded and whose later stage failed ends `partial`, not `failed`: research counts as valid work (`finalizeRun`).
   - **Unmeasured until the first approved live call:** whether the Gateway takes the web option together with `reasoning_effort: high`; how long a research call lasts; whether the research model returns the JSON contract while searching. A rejection before the model runs would settle as `provider_error`.
-- [ ] plan statuses of what is still open below · [ ] screens for the new parts · [ ] exports · [ ] print · [ ] attachments and large documents · [ ] Diagnostics model panel · [ ] live Refresh (T4)
+- [x] **Default allocation raised (2026-12-29, L-011):** Opus 5.6 and Sonnet 5.6, the strongest versions the Gateway's catalog lists; Janus has never called either. Earlier versions stay selectable. Prompt guard of `invokeJanusStage` 600,000 → 2,000,000 characters (the Master Vision's last stages come to about 830,000).
+- [x] **Attachments and large documents (2026-12-30, L-012). 416/416 in 21 files.**
+  - Engine: `material.js` (query + documents as one material: outline, quotes, size limit 800,000), `RunDocument` (text in parts of 180,000), `Run.documents` (everything but the text), `readJanusDocument` + `shared/documentText.ts` (Word, PDF, HTML; free; keeps nothing; 11.9 MB measured to arrive), `documentReading.js` (browser side: encodings, sha256, refusals), `longText.js` (sections, pieces, tables; pure).
+  - Screens: `components/janus/documents/*` (dropzone from the designed component, restyled), `components/janus/reader/*` (full-screen reader), `components/janus/prompt/*` (workspace, draft kept per account on the device, run summary), Prompt page in two columns on wide screens, research model selectable when Refresh is on.
+  - Tests: `attachments.test.js` (21). Five rules broken on purpose, each caught. **How to do that without touching a file:** a vitest config outside the app whose plugin replaces one string of one module while it is loaded.
+  - The stand-in model answers sectioned material (`testPlatform.accounted`): with a document attached the material always has sections.
+- [ ] plan statuses of what is still open below · [ ] screens for the new parts · [ ] exports · [ ] print · [ ] Diagnostics model panel
 
 ## Next action
 First: M1 (CURRENT FRONTIER at the top of this file). Then continue the boundary list above in order.

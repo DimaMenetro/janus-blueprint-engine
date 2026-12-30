@@ -34,13 +34,15 @@ export function documentGap(documents) {
   return lost.length ? `The text of ${lost.map(d => `${d.id} (${d.name})`).join(", ")} is not stored completely, so the run cannot go on as if it had been read. Start a new run and attach ${lost.length === 1 ? "it" : "them"} again.` : null;
 }
 
-/** The headings the author wrote: markdown headings, bold-only lines, short numbered or lettered titles. Fewer than three is not a sectioned text. */
+/** Whether a trimmed line is a heading its author wrote: a markdown heading, a bold-only line, a short numbered or lettered title. */
+export const isHeadingLine = (l) => l.length <= 110 && (/^#{1,6}\s+\S/.test(l) || /^\*\*[^*]+\*\*\s*:?$/.test(l)
+  || (/^(\d+(\.\d+)*\s*[·.)]?|PART\s+[IVX\d]+|Appendix\s+\w+\s*[·.:]?|Section\s+[\dIVX]+[.:]?)(\s+\S|$)/i.test(l) && l.split(/\s+/).length <= 9 && !/[.;,?!]$/.test(l)));
+export const headingTitle = (l) => l.replace(/^#{1,6}\s+/, "").replace(/\*\*/g, "").replace(/:$/, "").trim();
+/** The headings the author wrote, each title once. Fewer than three is not a sectioned text. */
 export function headingsOf(text = "") {
   const raw = String(text);
   const lines = (raw.includes("\n") ? raw.split("\n") : raw.split("\\n")).map(l => l.trim()).filter(Boolean);
-  const heading = (l) => l.length <= 110 && (/^#{1,6}\s+\S/.test(l) || /^\*\*[^*]+\*\*\s*:?$/.test(l)
-    || (/^(\d+(\.\d+)*\s*[·.)]?|PART\s+[IVX\d]+|Appendix\s+\w+\s*[·.:]?|Section\s+[\dIVX]+[.:]?)(\s+\S|$)/i.test(l) && l.split(/\s+/).length <= 9 && !/[.;,?!]$/.test(l)));
-  const titles = [...new Set(lines.filter(heading).map(l => l.replace(/^#{1,6}\s+/, "").replace(/\*\*/g, "").replace(/:$/, "").trim()))];
+  const titles = [...new Set(lines.filter(isHeadingLine).map(headingTitle))];
   return titles.length >= 3 ? titles : [];
 }
 const numbered = (titles) => titles.map((title, i) => ({ id: `S${i + 1}`, title }));

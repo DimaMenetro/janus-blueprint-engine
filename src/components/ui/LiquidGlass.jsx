@@ -4,6 +4,9 @@
  * 
  * Glass interacts with its background: refracts color, boosts saturation,
  * specular rim highlights on edges, inner shadows that simulate thickness.
+ *
+ * TEXT ON GLASS IS READABLE (2026-12-30). subtitle, muted, label and tabText were below the 4.5:1 that small text needs
+ * on this glass (muted 2.2:1 in both themes). They are darker in light and lighter in dark; no other token changed.
  */
 
 // ─── LIGHT TOKENS ──────────────────────────────────────────────────────────
@@ -51,13 +54,13 @@ export const light = {
 
   // Typography
   title:          '#1e293b',
-  subtitle:       '#64748b',
+  subtitle:       '#4f5e74',
   text:           '#334155',
-  muted:          '#94a3b8',
-  label:          '#94a3b8',
+  muted:          '#5c6b80',
+  label:          '#5c6b80',
 
   // Tab text
-  tabText:        '#64748b',
+  tabText:        '#4f5e74',
   tabTextActive:  '#1e293b',
 };
 
@@ -97,42 +100,60 @@ export const dark = {
   errorBorder:    'rgba(248,113,113,0.2)',
 
   title:          '#f1f5f9',
-  subtitle:       '#94a3b8',
+  subtitle:       '#a3b1c4',
   text:           '#cbd5e1',
-  muted:          '#475569',
-  label:          '#64748b',
+  muted:          '#8795aa',
+  label:          '#8795aa',
 
-  tabText:        '#64748b',
+  tabText:        '#93a1b5',
   tabTextActive:  '#e2e8f0',
+};
+
+/** The accent of each theme (blue in light, violet in dark), readable as text on glass. */
+export const accentOf = (isDark) => (isDark ? '#a78bfa' : '#2563eb');
+
+/** A size between `min` and `max` pixels that follows the width of the screen, from 360 to 1280. */
+export const fluid = (min, max) => `clamp(${min}px, calc(${(min - (max - min) * 0.3913).toFixed(2)}px + ${((max - min) / 9.2).toFixed(3)}vw), ${max}px)`;
+
+// ─── DENSITY (restored from the donor, 3f25d14c) ───────────────────────────
+// The glass answers to what it holds: "sparse" is thinner (a long page would close in), "dense" and "focused" are more
+// solid (much behind it, or the thing in hand). The factories take { density } as an optional second argument.
+const DENSITY_SHIFTS = {
+  sparse:  { opacityMul: 0.7,  blurAdd: -8, saturateAdd: -10 },
+  dense:   { opacityMul: 1.25, blurAdd: 8,  saturateAdd: 15 },
+  focused: { opacityMul: 1.4,  blurAdd: 4,  saturateAdd: 10 },
+};
+const shiftBg = (bg, shift) => {
+  const m = shift && bg.match(/^rgba\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)$/);
+  return m ? `rgba(${m[1]},${m[2]},${m[3]},${Math.min(1, Number(m[4]) * shift.opacityMul).toFixed(3)})` : bg;
+};
+const glass = (bg, blur, saturate, density) => {
+  const shift = DENSITY_SHIFTS[density];
+  const filter = shift ? `blur(${Math.max(8, blur + shift.blurAdd)}px) saturate(${Math.max(100, saturate + shift.saturateAdd)}%)` : `blur(${blur}px) saturate(${saturate}%)`;
+  return { background: shiftBg(bg, shift), backdropFilter: filter, WebkitBackdropFilter: filter };
 };
 
 // ─── GLASS STYLE FACTORIES ─────────────────────────────────────────────────
 
 /** Primary glass card — heavy blur, smooth contoured corners, thin border */
-export const glassCard = (t) => ({
-  background: t.card,
-  backdropFilter: 'blur(40px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(40px) saturate(180%)',
+export const glassCard = (t, { density } = {}) => ({
+  ...glass(t.card, 40, 180, density),
   border: `1px solid ${t.cardBorder}`,
   boxShadow: t.cardShadow,
   borderRadius: 28,
 });
 
 /** Secondary glass surface — lighter blur, smooth rounded edges */
-export const glassSurface = (t) => ({
-  background: t.surface,
-  backdropFilter: 'blur(24px) saturate(160%)',
-  WebkitBackdropFilter: 'blur(24px) saturate(160%)',
+export const glassSurface = (t, { density } = {}) => ({
+  ...glass(t.surface, 24, 160, density),
   border: `1px solid ${t.surfaceBorder}`,
   boxShadow: t.surfaceShadow,
   borderRadius: 20,
 });
 
 /** Tab bar glass — heaviest blur, full capsule pill */
-export const glassTabBar = (t) => ({
-  background: t.tabBar,
-  backdropFilter: 'blur(50px) saturate(200%)',
-  WebkitBackdropFilter: 'blur(50px) saturate(200%)',
+export const glassTabBar = (t, { density } = {}) => ({
+  ...glass(t.tabBar, 50, 200, density),
   border: `1px solid ${t.tabBarBorder}`,
   boxShadow: t.tabBarShadow,
   borderRadius: 999,
@@ -149,10 +170,8 @@ export const glassTabActive = (t) => ({
 });
 
 /** Accessory bar — smooth lozenge, thin border */
-export const glassAccessory = (t) => ({
-  background: t.accessory,
-  backdropFilter: 'blur(40px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(40px) saturate(180%)',
+export const glassAccessory = (t, { density } = {}) => ({
+  ...glass(t.accessory, 40, 180, density),
   border: `1px solid ${t.accessoryBorder}`,
   boxShadow: t.accessoryShadow,
   borderRadius: 999,

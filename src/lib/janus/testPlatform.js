@@ -171,6 +171,14 @@ const assimilated = (prompt) => {
   return { mode: "tier1", attempted: true, limitations: "Eleven months of pilots only", subdomain_updates: Object.fromEntries(allSubdomains().map(({ id }) => [id, first(id) ? `${id} changed the picture [${first(id).id}]` : "no sufficiently strong current update established"])),
     key_developments: records.slice(0, 3).map(r => `Development ${r.id} matters here [${r.id}]`), challenges: [{ premise: "Safety alone earns trust", evidence: [records[0].id], consequence: "The pilot must earn trust by consent" }], set_aside: [] };
 };
+/** Material with sections (a sectioned query, or documents beside it) asks for a reading of them and an account of each. */
+const sectionsShown = (prompt) => [...(prompt.match(/label=source_outline>>>\n([\s\S]*?)\n<<<END_JANUS_DATA>>>/)?.[1] || "").matchAll(/^│ (S\d+) — /gm)].map(m => m[1]);
+const accounted = (key, prompt) => {
+  const sections = sectionsShown(prompt);
+  if (!sections.length) return {};
+  return key === "blueprint:brief" ? { coverage: sections.map(section => ({ section, disposition: "requirements", requirements: ["Q1"] })) }
+    : DOMAIN_ORDER.includes(key) ? { source_reading: sections.map(section => ({ section, reading: `What ${key} finds in ${section}` })) } : {};
+};
 /** The operator's query as a compiled prompt shows it: what an evaluator quotes from. */
 const queryOf = (prompt) => prompt.match(/plane=operator label=query>>>\n([\s\S]*?)\n<<<END_JANUS_DATA>>>/)[1].split("\n").map(l => l.replace(/^│ ?/, "")).find(l => /\p{L}/u.test(l));
 // The independent evaluator: its own census of the query, its first reading, and a pass on every critique criterion
@@ -346,11 +354,12 @@ const model = async (prompt) => {
   if (llm.sequence[key]?.length) return { [key]: clone(llm.sequence[key].shift()) }; // one seeded output per call, in order
   if (llm.override[key]) return { [key]: clone(llm.override[key]) }; // structurally valid output a test wants to seed
   if (key === "blueprint") return { blueprint: prompt.includes("HOW YOU CHANGE IT — OPERATIONS") ? operationsFor(prompt) : blueprintFor(prompt) };
-  if (PIPELINE[key]) return { [key]: PIPELINE[key](prompt) };
+  if (PIPELINE[key]) return { [key]: { ...PIPELINE[key](prompt), ...accounted(key, prompt) } };
   if (LIVE[key]) return { [key]: LIVE[key](prompt) };
   if (key === "refresh" && prompt.includes("label=retrieved_source_corpus")) return { refresh: assimilated(prompt) };
   if (key === "qualification") return { qualification: evaluation(prompt) };
-  return { [key]: OUT[key] || { insight: `${key} insight`, tension: `${key} tension`, resolution: `${key} resolution` } };
+  if (OUT[key]) return { [key]: { ...OUT[key], ...accounted(key, prompt) } };
+  return { [key]: { insight: `${key} insight`, tension: `${key} tension`, resolution: `${key} resolution` } };
 };
 
 export const platform = {
